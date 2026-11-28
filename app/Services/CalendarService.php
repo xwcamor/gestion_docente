@@ -2,7 +2,6 @@
 namespace App\Services;
 
 use App\Models\CourseModality;
-use App\Models\Holiday;
 use App\Models\ClassSession;
 use App\Models\GeneratedDocument;
 use Carbon\CarbonPeriod;
@@ -25,18 +24,11 @@ class CalendarService
             throw ValidationException::withMessages(['schedule' => 'Agregue al menos un horario de clase antes de calcular las sesiones.']);
         }
         $assignment = $modality->assignment()->with(['group','curriculum.weeks.task.operations','curriculum.weeks.contentItems'])->firstOrFail();
-        $professorId = $assignment->group->professor_id;
         $curriculum = $assignment->curriculum;
         $courseStart = $modality->start_date->copy();
-        $courseWeekAnchor = $courseStart->copy()->startOfWeek(\Carbon\Carbon::MONDAY);
-        $holidays = Holiday::query()
-            ->whereBetween('holiday_date', [$modality->start_date->toDateString(), $modality->end_date->toDateString()])
-            ->where('blocks_classes', true)
-            ->where(function ($q) use ($professorId) { $q->whereNull('professor_id')->orWhere('professor_id', $professorId); })
-            ->get()->keyBy(fn ($h) => $h->holiday_date->toDateString());
+        $courseWeekAnchor = $courseStart->copy()->startOfWeek(\\Carbon\\Carbon::MONDAY);
 
         $candidates = [];
-        $holidayRows = [];
         foreach ($schedules as $schedule) {
             $repeatEveryWeeks = max(1, (int) ($schedule->repeat_interval_weeks ?? 1));
             $firstOccurrence = $modality->start_date->copy();
@@ -52,10 +44,6 @@ class CalendarService
 
                 $key = $day->toDateString();
                 $duration = max(0, (int) ((strtotime($schedule->end_time) - strtotime($schedule->start_time)) / 60));
-                if (isset($holidays[$key])) {
-                    $holidayRows[] = ['schedule' => $schedule, 'date' => $key, 'duration' => $duration, 'holiday' => $holidays[$key]];
-                    continue;
-                }
                 $candidates[] = ['schedule' => $schedule, 'date' => $key, 'duration' => $duration];
             }
         }
@@ -79,7 +67,7 @@ class CalendarService
         $weeklyHours = round($weeklyMinutes / 60, 2);
         $weeklyDifference = $modality->total_hours !== null ? round((float) $modality->total_hours - $weeklyHours, 2) : null;
         $activeKeys = [];
-        DB::transaction(function () use ($modality, $scheduled, $holidayRows, $curriculum, &$activeKeys) {
+        DB::transaction(function () use ($modality, $scheduled, $curriculum, &$activeKeys) {
             // Evita un SELECT por cada sesión: se leen una vez y se reutilizan.
             // Se conserva Eloquent::save() para que AuditObserver siga registrando los cambios.
             $existingSessions = ClassSession::query()
@@ -165,22 +153,6 @@ class CalendarService
                 }
                 $session->save();
             }
-            foreach ($holidayRows as $row) {
-                $key = $row['schedule']->id.'|'.$row['date'];
-                $activeKeys[$key] = true;
-                $session = $existingSessions->get($key) ?? new ClassSession([
-                    'course_modality_id' => $modality->id,
-                    'modality_schedule_id' => $row['schedule']->id,
-                    'session_date' => $row['date'],
-                ]);
-                $session->fill([
-                    'session_number' => 0,
-                    'duration_minutes' => $row['duration'],
-                    'status' => 'holiday',
-                    'system_note' => $row['holiday']->name,
-                ]);
-                $session->save();
-            }
             foreach ($existingSessions as $session) {
                 $key = ($session->modality_schedule_id ?? 0).'|'.$session->session_date->toDateString();
                 if (!isset($activeKeys[$key]) && $session->status !== 'cancelled') {
@@ -194,17 +166,9 @@ class CalendarService
                 $document->update(['metadata' => $meta]);
             }
         });
-        $excludedDates = collect($holidayRows)
-            ->groupBy('date')
-            ->map(fn ($rows, $date) => [
-                'date' => $date,
-                'name' => $rows->first()['holiday']->name,
-            ])
-            ->values()
-            ->all();
 
         return [
-            'scheduled' => count($scheduled), 'holidays' => count($excludedDates),
+            'scheduled' => count($scheduled),
             'class_hours_in_range' => round($usedMinutes / 60, 2),
             'weekly_hours_from_schedule' => $weeklyHours,
             'declared_weekly_hours' => $modality->total_hours !== null ? (float) $modality->total_hours : null,
