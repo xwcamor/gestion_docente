@@ -166,11 +166,22 @@ class CourseModalityController extends Controller
 
         if ($modality->start_date && $modality->end_date && $hasClassSchedules) {
             $result = $calendar->rebuild($modality);
-            $calendarMessage .= " Se programaron {$result['scheduled']} clases reales. Los Excel anteriores quedaron marcados para regeneración.";
-        } elseif ($asyncWeeklyHours > 0) {
-            $calendarMessage .= ' Se guardaron las horas asincrónicas. Agrega al menos un bloque de clase síncrona para generar sesiones.';
+            $calendarMessage .= " Se programaron {$result['scheduled']} días reales de clase. Los Excel anteriores quedaron marcados para regeneración.";
         } else {
-            $calendarMessage .= ' Completa el rango de fechas y agrega al menos un bloque de clase para generar las sesiones.';
+            $reason = $asyncWeeklyHours > 0
+                ? 'La modalidad quedó sin clases síncronas calculables. Las horas asincrónicas se conservan y no generan sesiones.'
+                : 'La modalidad necesita un rango de fechas y al menos un bloque síncrono. Las sesiones anteriores se conservan como canceladas.';
+            $cancelled = $calendar->clearScheduledClasses($modality, $reason);
+
+            if ($asyncWeeklyHours > 0) {
+                $calendarMessage .= ' Se conservaron las horas asincrónicas. No se generarán planes hasta configurar clases síncronas.';
+            } else {
+                $calendarMessage .= ' Completa el rango de fechas y agrega al menos un bloque de clase para generar las sesiones.';
+            }
+
+            if ($cancelled > 0) {
+                $calendarMessage .= " Se marcaron {$cancelled} sesiones anteriores como canceladas y los Excel existentes como desactualizados.";
+            }
         }
 
         return redirect()->route('modalities.show', $modality)->with('success', $calendarMessage);
