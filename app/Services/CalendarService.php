@@ -51,32 +51,24 @@ class CalendarService
         // One curriculum session and one lesson plan per real class date.
         // If synchronous blocks are split by asynchronous time on the same
         // day, combine only those synchronous minutes into a single session.
-        $blocksByDate = collect($candidates)->groupBy('date')->sortKeys();
         $scheduled = [];
         $usedMinutes = 0;
         $counter = 0;
 
-        foreach ($blocksByDate as $dateKey => $blocks) {
-            $blocks = $blocks->sortBy(fn ($row) => $row['schedule']->start_time)->values();
-            $primarySchedule = $blocks->first()['schedule'];
-            $dailyDuration = (int) $blocks->sum('duration');
+        foreach ($this->aggregateDailyBlocks($candidates) as $dailyBlock) {
             $counter++;
-            $day = \\Carbon\\Carbon::parse($dateKey);
+            $day = \\Carbon\\Carbon::parse($dailyBlock['date']);
             $sessionWeekStart = $day->copy()->startOfWeek(\\Carbon\\Carbon::MONDAY);
             $weekOffsetDays = (int) $courseWeekAnchor->diffInDays($sessionWeekStart, false);
             $curriculumWeekNumber = max(1, 1 + intdiv(max(0, $weekOffsetDays), 7));
             $curriculumWeek = $curriculum?->weeks->firstWhere('week_number', $curriculumWeekNumber);
 
-            $scheduled[] = [
-                'schedule' => $primarySchedule,
-                'blocks' => $blocks->pluck('schedule')->values(),
-                'date' => $dateKey,
-                'duration' => $dailyDuration,
+            $scheduled[] = $dailyBlock + [
                 'number' => $counter,
                 'curriculum_week' => $curriculumWeek,
                 'curriculum_week_number' => $curriculumWeekNumber,
             ];
-            $usedMinutes += $dailyDuration;
+            $usedMinutes += $dailyBlock['duration'];
         }
 
         $weeklyMinutes = 0;
@@ -216,5 +208,31 @@ class CalendarService
             'weekly_hours_difference' => $weeklyDifference,
             'curriculum_weeks_mapped' => $curriculum ? $curriculum->weeks->count() : 0,
         ];
+    }
+
+    /**
+     * Combine synchronous time segments that occur on the same real class day.
+     * Asynchronous blocks are excluded before calling this method.
+     *
+     * @param array<int, array{schedule: mixed, date: string, duration: int}> $candidates
+     * @return array<int, array{schedule: mixed, blocks: \\Illuminate\\Support\\Collection, date: string, duration: int}>
+     */
+    public function aggregateDailyBlocks(array $candidates): array
+    {
+        return collect($candidates)
+            ->groupBy('date')
+            ->sortKeys()
+            ->map(function ($blocks, string $date): array {
+                $blocks = $blocks->sortBy(fn ($row) => $row['schedule']->start_time)->values();
+
+                return [
+                    'schedule' => $blocks->first()['schedule'],
+                    'blocks' => $blocks->pluck('schedule')->values(),
+                    'date' => $date,
+                    'duration' => (int) $blocks->sum('duration'),
+                ];
+            })
+            ->values()
+            ->all();
     }
 }
