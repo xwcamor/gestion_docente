@@ -557,8 +557,13 @@ html[data-theme="dark"] .modality-section-icon{background:#24343b}
             });
 
             if (dayBlocks.length) {
-                scheduledDates.set(cursor.toDateString(), {date:new Date(cursor), blocks:dayBlocks.length});
-                sessions += dayBlocks.length;
+                const synchronousMinutes = dayBlocks.reduce((sum, block) => sum + block.minutes, 0);
+                scheduledDates.set(cursor.toDateString(), {
+                    date: new Date(cursor),
+                    minutes: synchronousMinutes,
+                    blocks: dayBlocks.length
+                });
+                sessions++;
             }
             cursor.setDate(cursor.getDate() + 1);
         }
@@ -568,13 +573,14 @@ html[data-theme="dark"] .modality-section-icon{background:#24343b}
         const lastDate = dates[dates.length - 1]?.date || null;
         first.textContent = firstDate ? fmt(firstDate) : '—';
         last.textContent = lastDate ? fmt(lastDate) : '—';
-        count.textContent = sessions + ' clases síncronas';
+        count.textContent = sessions + ' días de clase';
         lastTeachingDate = lastDate;
 
         dates.forEach(item => {
             const element = document.createElement('div');
             element.className = 'preview-date';
-            element.textContent = fmt(item.date) + ' · ' + item.blocks + ' bloque(s)';
+            element.textContent = fmt(item.date) + ' · ' + formatHours(item.minutes) + ' síncronas'
+                + (item.blocks > 1 ? ' · '+item.blocks+' tramos' : '');
             list.appendChild(element);
         });
 
@@ -589,7 +595,7 @@ html[data-theme="dark"] .modality-section-icon{background:#24343b}
             return weeksSinceFirst >= 0 && weeksSinceFirst % block.interval === 0;
         });
 
-        note.textContent = sessions + ' clases síncronas programadas; las horas asincrónicas no generan sesiones.'
+        note.textContent = sessions + ' días reales de clase programados; las horas asincrónicas no generan sesiones.'
             + (!endIsClassDay && lastTeachingDate ? ' La última clase efectiva será ' + fmt(lastTeachingDate) + '.' : '');
         adjust.disabled = !lastTeachingDate || lastTeachingDate.getTime() === to.getTime();
     }
