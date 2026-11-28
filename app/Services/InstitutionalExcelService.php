@@ -71,6 +71,31 @@ class InstitutionalExcelService
         $sheet = $this->prepareCourseSheet($spreadsheet, $modality);
         $this->updateCourseLookup($spreadsheet, $modality);
 
+        // The institutional template contains fixed weekday labels. Replace
+        // them with the actual synchronous days configured for this modality.
+        $dayNames = [
+            1 => 'LUNES',
+            2 => 'MARTES',
+            3 => 'MIÉRCOLES',
+            4 => 'JUEVES',
+            5 => 'VIERNES',
+            6 => 'SÁBADO',
+            7 => 'DOMINGO',
+        ];
+        $scheduledWeekdays = $modality->schedules()
+            ->where('block_type', 'CLASS')
+            ->distinct()
+            ->orderBy('day_of_week')
+            ->pluck('day_of_week')
+            ->map(fn ($day) => $dayNames[(int) $day] ?? null)
+            ->filter()
+            ->values();
+        $dateHeader = $scheduledWeekdays->isNotEmpty()
+            ? "FECHA\n(".implode(' / ', $scheduledWeekdays->all()).')'
+            : 'FECHA\n(SEGÚN HORARIO)';
+        $sheet->setCellValue('O9', $dateHeader);
+        $sheet->getStyle('O9')->getAlignment()->setWrapText(true);
+
         $lastRow = $sheet->getHighestRow();
         $footerRow = $lastRow;
         for ($row = $lastRow; $row >= 10; $row--) {
@@ -641,7 +666,10 @@ class InstitutionalExcelService
         $sheet->setCellValue('E2', $modality->modality === 'TALL' ? $modality->block_code : null);
         $sheet->setCellValue('F2', $modality->modality === 'TALL' ? $modality->block_code : null);
         $sheet->setCellValue('G2', $modality->modality === 'TALL' ? (float) $modality->nrc : null);
-        $sheet->setCellValue('H2', ($cycle->start_date?->format('d/m/Y') ?? '').' hasta '.($cycle->end_date?->format('d/m/Y') ?? ''));
+        $sheet->setCellValue(
+            'H2',
+            ($modality->start_date?->format('d/m/Y') ?? '').' hasta '.($modality->end_date?->format('d/m/Y') ?? '')
+        );
         for ($row = 3; $row <= $sheet->getHighestRow(); $row++) {
             foreach (range('A','H') as $column) $sheet->setCellValue($column.$row, null);
         }
