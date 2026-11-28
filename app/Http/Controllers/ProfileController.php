@@ -37,17 +37,17 @@ class ProfileController extends Controller
                 : null,
         ]);
 
+        $institutionalIdRule = Rule::unique('institution_professor_profiles', 'institutional_id')
+            ->where(fn ($query) => $query->where('institution_id', $institutionId));
+
+        if ($institutionProfile) {
+            $institutionalIdRule->ignore($institutionProfile->id);
+        }
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            'institutional_id' => [
-                'nullable',
-                'string',
-                'max:80',
-                Rule::unique('institution_professor_profiles', 'institutional_id')
-                    ->where(fn ($query) => $query->where('institution_id', $institutionId))
-                    ->ignore($institutionProfile?->id),
-            ],
+            'institutional_id' => ['nullable', 'string', 'max:80', $institutionalIdRule],
             'school' => ['nullable', 'string', 'max:255'],
             'career' => ['nullable', 'string', 'max:255'],
             'current_password' => ['nullable', 'required_with:password', 'current_password'],
