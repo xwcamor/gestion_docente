@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\InstitutionProfessorProfile;
 use App\Support\CurrentInstitution;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
