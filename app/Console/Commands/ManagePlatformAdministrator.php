@@ -30,6 +30,11 @@ class ManagePlatformAdministrator extends Command
             return self::FAILURE;
         }
 
+        if ($grant && !$user->professor()->exists()) {
+            $this->error('La cuenta debe tener un perfil docente antes de recibir permisos de plataforma.');
+            return self::FAILURE;
+        }
+
         if (!$grant && $user->is_platform_admin) {
             $remaining = User::query()
                 ->where('is_platform_admin', true)
