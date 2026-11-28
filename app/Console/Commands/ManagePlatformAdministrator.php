@@ -25,6 +25,11 @@ class ManagePlatformAdministrator extends Command
 
         $grant = !$this->option('revocar');
 
+        if ($grant && !$user->is_active) {
+            $this->error('No se puede conceder acceso de plataforma a una cuenta desactivada.');
+            return self::FAILURE;
+        }
+
         if (!$grant && $user->is_platform_admin) {
             $remaining = User::query()
                 ->where('is_platform_admin', true)
