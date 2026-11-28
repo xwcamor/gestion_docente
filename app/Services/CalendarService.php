@@ -26,7 +26,7 @@ class CalendarService
         $assignment = $modality->assignment()->with(['group','curriculum.weeks.task.operations','curriculum.weeks.contentItems'])->firstOrFail();
         $curriculum = $assignment->curriculum;
         $courseStart = $modality->start_date->copy();
-        $courseWeekAnchor = $courseStart->copy()->startOfWeek(\\Carbon\\Carbon::MONDAY);
+        $courseWeekAnchor = $courseStart->copy()->startOfWeek(\Carbon\Carbon::MONDAY);
 
         $candidates = [];
         foreach ($schedules as $schedule) {
