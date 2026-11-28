@@ -6,6 +6,8 @@ use App\Models\CourseModality;
 use App\Services\CalendarService;
 use App\Services\ExcelDocumentService;
 use App\Services\FiveMinuteTalkService;
+use App\Services\WeeklyScheduleService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 
 class CourseModalityController extends Controller
@@ -124,7 +126,7 @@ class CourseModalityController extends Controller
             'classroom' => 'nullable|string|max:100',
         ]);
 
-        $scheduleSummary = app(\\App\\Services\\WeeklyScheduleService::class)->normalize(
+        $scheduleSummary = app(WeeklyScheduleService::class)->normalize(
             $request->has('schedules_present')
                 ? ($data['schedules'] ?? [])
                 : collect($data['days'] ?? [])->map(fn ($day) => [
@@ -144,7 +146,7 @@ class CourseModalityController extends Controller
             fn ($schedule) => $schedule['block_type'] === 'CLASS'
         );
 
-DB::transaction(function () use ($modality, $data, $normalizedSchedules, $weeklyHours) {
+        DB::transaction(function () use ($modality, $data, $normalizedSchedules, $weeklyHours) {
             $modality->update([
                 'nrc' => $data['nrc'] ?? null,
                 'start_date' => $data['start_date'] ?? null,
