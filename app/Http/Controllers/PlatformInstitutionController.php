@@ -209,15 +209,28 @@ class PlatformInstitutionController extends Controller
             'ends_on' => ['nullable', 'date', 'after_or_equal:starts_on'],
         ]);
 
+        $today = today()->toDateString();
+        $memberUser = $membership->user;
+
+        if ($data['status'] === 'active' && !$memberUser?->is_active) {
+            throw ValidationException::withMessages([
+                'status' => 'La cuenta global está desactivada. Reactívala antes de habilitar esta membresía.',
+            ]);
+        }
+
+        $startsOn = $membership->starts_on?->toDateString();
+        $endsOn = $membership->ends_on?->toDateString();
+
         $wasActiveAdministrator = in_array($membership->role, ['owner', 'admin'], true)
             && $membership->status === 'active'
-            && (!$membership->starts_on || $membership->starts_on->isPast() || $membership->starts_on->isToday())
-            && (!$membership->ends_on || $membership->ends_on->isFuture() || $membership->ends_on->isToday());
+            && (bool) $memberUser?->is_active
+            && (!$startsOn || $startsOn <= $today)
+            && (!$endsOn || $endsOn >= $today);
 
         $willRemainAdministrator = $data['role'] === 'admin'
             && $data['status'] === 'active'
-            && (empty($data['starts_on']) || $data['starts_on'] <= today()->toDateString())
-            && (empty($data['ends_on']) || $data['ends_on'] >= today()->toDateString());
+            && (empty($data['starts_on']) || $data['starts_on'] <= $today)
+            && (empty($data['ends_on']) || $data['ends_on'] >= $today);
 
         if ($wasActiveAdministrator && !$willRemainAdministrator) {
             $otherActiveAdministratorExists = $institution->memberships()
