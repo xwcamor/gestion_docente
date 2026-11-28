@@ -196,6 +196,14 @@
         <x-icon name="chevron-right" class="modality-section-chevron" />
     </summary>
     <div class="modality-section-body">
+        @php
+            $sessionPlanLabel = $modality->modality === 'TALL'
+                ? 'Plan de sesión - Práctica de taller'
+                : 'Plan de sesión - Conocimientos tecnológicos';
+            $trainingRegisterLabel = $modality->modality === 'TALL'
+                ? 'Control de avance - Formación práctica'
+                : 'Control de avance - Formación tecnológica';
+        @endphp
         @if(!$hasCurriculumTopics)
             <div class="alert alert-info document-curriculum-requirement" id="document-curriculum-requirement">
                 Importa el PDF de contenidos curriculares para habilitar el <strong>Plan de sesión</strong> y el <strong>Control de avance</strong>.
@@ -203,7 +211,7 @@
             </div>
         @endif
     <div class="document-generator-list">
-        @foreach(['plan'=>'Plan de sesión','registro'=>'Control de avance'] as $type=>$label)
+        @foreach(['plan'=>$sessionPlanLabel,'registro'=>$trainingRegisterLabel] as $type=>$label)
             @if(in_array($type, ['plan', 'registro'], true) && !$hasCurriculumTopics)
                 <div class="document-generator-row">
                     <span><strong>{{ $label }}</strong><small>Disponible al importar los temas de la malla curricular</small></span>
