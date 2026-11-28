@@ -203,19 +203,27 @@
             $trainingRegisterLabel = $modality->modality === 'TALL'
                 ? 'Control de avance - Formación práctica'
                 : 'Control de avance - Formación tecnológica';
+            $canGenerateDocuments = $hasCurriculumTopics
+                && $hasCourseDates
+                && $hasClassSchedule
+                && $scheduledSessionCount > 0;
         @endphp
         @if(!$hasCurriculumTopics)
             <div class="alert alert-info document-curriculum-requirement" id="document-curriculum-requirement">
                 Importa el PDF de contenidos curriculares para habilitar el <strong>Plan de sesión</strong> y el <strong>Control de avance</strong>.
                 <a href="{{ route('curricula.show', $modality->assignment) }}"><x-icon name="book-open" size="12" /> Abrir programación curricular</a>
             </div>
+        @elseif(!$canGenerateDocuments)
+            <div class="alert alert-info document-curriculum-requirement">
+                Configura el rango de fechas y agrega bloques de clase síncrona para calcular las sesiones. Las horas asincrónicas se conservan, pero no generan estos documentos.
+            </div>
         @endif
     <div class="document-generator-list">
         @foreach(['plan'=>$sessionPlanLabel,'registro'=>$trainingRegisterLabel] as $type=>$label)
-            @if(in_array($type, ['plan', 'registro'], true) && !$hasCurriculumTopics)
+            @if(!$canGenerateDocuments)
                 <div class="document-generator-row">
-                    <span><strong>{{ $label }}</strong><small>Disponible al importar los temas de la malla curricular</small></span>
-                    <button class="btn btn-secondary btn-sm" type="button" disabled aria-describedby="document-curriculum-requirement"><x-icon name="lock" /> Requiere malla</button>
+                    <span><strong>{{ $label }}</strong><small>{{ !$hasCurriculumTopics ? 'Disponible al importar la malla' : 'Disponible al calcular las clases síncronas' }}</small></span>
+                    <button class="btn btn-secondary btn-sm" type="button" disabled aria-describedby="document-curriculum-requirement"><x-icon name="lock" /> Configuración pendiente</button>
                 </div>
             @else
                 <form class="document-generator-row" method="POST" action="{{ route('documents.generate', [$modality, $type]) }}" data-loading-form="1">
