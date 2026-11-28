@@ -7,7 +7,6 @@ use App\Models\Cycle;
 use App\Models\TeachingGroup;
 use App\Models\GeneratedDocument;
 use App\Services\ExcelDocumentService;
-use App\Services\FiveMinuteTalkService;
 use App\Services\GroupDocumentService;
 use Illuminate\Support\Facades\Storage;
 
@@ -16,17 +15,12 @@ class DocumentController extends Controller
     public function generate(
         CourseModality $modality,
         string $type,
-        ExcelDocumentService $service,
-        FiveMinuteTalkService $talkService
+        ExcelDocumentService $service
     ) {
         abort_unless(
             $modality->active && $modality->assignment->group->professor_id === auth()->user()->professor->id,
             404
         );
-
-        if ($type === 'plan') {
-            $talkService->ensureScheduled($modality->assignment->group);
-        }
 
         $document = $service->generateForModality($modality, $type, auth()->id());
 
