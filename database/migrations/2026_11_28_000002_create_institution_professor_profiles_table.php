@@ -26,9 +26,9 @@ return new class extends Migration
                 ['institution_id', 'professor_id'],
                 'inst_prof_profiles_tenant_prof_uq'
             );
-            $table->unique(
+            $table->index(
                 ['institution_id', 'institutional_id'],
-                'inst_prof_profiles_tenant_id_uq'
+                'inst_prof_profiles_tenant_id_idx'
             );
             $table->index(
                 ['institution_id', 'school'],
