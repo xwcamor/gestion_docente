@@ -98,7 +98,7 @@ class CurriculumImportService
         return $sections;
     }
 
-    public const PROMPT_VERSION = 'GD-MALLA-3.0';
+    public const PROMPT_VERSION = 'GD-MALLA-4.0';
 
     public function promptVersion(): string
     {
@@ -132,9 +132,9 @@ class CurriculumImportService
         }
         $schema = <<<'JSON'
 {
-  "schema_version": 3,
+  "schema_version": 4,
   "processing": {
-    "prompt_version": "GD-MALLA-3.0",
+    "prompt_version": "GD-MALLA-4.0",
     "prompt_generated_at": "2026-11-23T10:00:00-05:00"
   },
   "metadata": {
@@ -176,7 +176,16 @@ class CurriculumImportService
         "activities": [],
         "exercises": [],
         "materials": [],
-        "evidence": []
+        "evidence": [],
+        "resources": {
+          "materials": [],
+          "tools": [],
+          "machines": [],
+          "equipment": [],
+          "instruments": [],
+          "others": []
+        },
+        "transversal_criteria": []
       },
       "tall_plan": {
         "topic": "",
@@ -184,7 +193,16 @@ class CurriculumImportService
         "activities": [],
         "exercises": [],
         "materials": [],
-        "evidence": []
+        "evidence": [],
+        "resources": {
+          "materials": [],
+          "tools": [],
+          "machines": [],
+          "equipment": [],
+          "instruments": [],
+          "others": []
+        },
+        "transversal_criteria": []
       },
       "notes": ""
     }
@@ -211,10 +229,12 @@ JSON;
             ."8. programming_topic debe conservar el tema oficial exacto de la Hoja de Programación para cada semana. Si no se puede identificar, déjalo vacío y explica el motivo en notes.\n"
             ."9. No inventes fechas de inicio/fin, NRC, horarios, alumnos, notas, ponderaciones ni reglas institucionales.\n\n"
             ."PLANIFICACIÓN DIDÁCTICA PARA CADA MODALIDAD (PROPUESTA DE IA, NO CONTENIDO OFICIAL):\n"
-            ."- tec_plan: orienta la sesión TEC a explicar, analizar, comparar, interpretar, modelar, resolver ejercicios guiados y verificar conocimientos. Incluye topic, objective y listas concretas de activities, exercises, materials y evidence.\n"
-            ."- tall_plan: orienta la sesión TALL a ejecutar operaciones HO, practicar procedimientos, configurar/probar en laboratorio, resolver casos y evidenciar el producto. Incluye topic, objective y listas concretas de activities, exercises, materials y evidence.\n"
-            ."- Deriva las propuestas de HT/HO y de los conocimientos del PDF. No inventes equipamiento especializado no disponible; indica alternativas cuando corresponda. Si una actividad no aplica a una modalidad, devuelve campos vacíos. No copies literalmente el mismo plan en TEC y TALL.\n"
-            ."- Estas propuestas deben aparecer únicamente dentro de tec_plan/tall_plan y se importarán como sugerencias pendientes de aprobación del profesor.\n\n"
+            ."- tec_plan: orienta la sesión TEC a explicar, analizar, comparar, interpretar, modelar, resolver ejercicios guiados y verificar conocimientos. Incluye topic, objective, activities, exercises, materials y evidence.\n"
+            ."- tall_plan: orienta la sesión TALL a ejecutar operaciones HO, practicar procedimientos y desarrollar productos en laboratorio/taller. Incluye topic, objective, activities, exercises, materials y evidence.\n"
+            ."- En cada plan, resources debe separar materiales, tools, machines, equipment, instruments y others. Llena solo lo que se pueda sustentar por el contenido curricular o por el ejemplo de sesión adjunto; no inventes marcas, modelos, inventario ni máquinas especializadas. Si la fuente no identifica recursos, deja la lista vacía.\n"
+            ."- transversal_criteria debe contener criterios concretos de seguridad, orden, participación, calidad y uso de recursos aplicables a esa modalidad. No copies criterios que no correspondan.\n"
+            ."- Deriva las propuestas de HT/HO y de los conocimientos del PDF. No inventes equipamiento especializado no disponible; si un recurso es una propuesta, no un dato oficial, mantenlo dentro de la propuesta TEC/TALL. No copies literalmente el mismo plan en TEC y TALL.\n"
+            ."- Estas propuestas y sus recursos deben aparecer únicamente dentro de tec_plan/tall_plan y se importarán como sugerencias pendientes de aprobación del profesor.\n\n"
             ."REGLA SOBRE LOS MATERIALES EXCEL: una vez importada la malla, el sistema genera archivos separados por curso, grupo y modalidad. TEC usa sus documentos de conocimientos tecnológicos/teoría; TALL usa sus documentos de práctica/taller. No mezcles estudiantes, NRC ni evaluaciones entre modalidades.\n\n"
             ."ESQUEMA JSON OBLIGATORIO (mantén todos los nombres de clave):\n{$schema}\n\n"
             ."VALORES PERMITIDOS operation_matrix[].operations[].type: NEW, REPEATED, UNSPECIFIED.\n\n"
@@ -223,14 +243,14 @@ JSON;
             .$sourceText
             ."\n================ FIN DE FUENTE ================\n\n"
             ."METADATOS QUE DEBES REPETIR EXACTAMENTE EN processing: prompt_version = ".self::PROMPT_VERSION."; prompt_generated_at = {$generatedAt}. No cambies estos valores.\n\n"
-            ."VERIFICACIÓN FINAL: JSON parseable; schema_version=3; weeks en secuencia 1..N sin duplicados; source_week_number conserva la numeración impresa o null; programming_topic contiene el tema exacto de la Hoja de Programación o queda vacío con explicación; horas numéricas o null; tareas HT relacionadas con las HO correctas; contenidos semanales fieles a la fuente; tec_plan y tall_plan presentes en cada bloque; sin comentarios ni comas finales. Devuelve solo JSON.";
+            ."VERIFICACIÓN FINAL: JSON parseable; schema_version=4; weeks en secuencia 1..N sin duplicados; source_week_number conserva la numeración impresa o null; programming_topic contiene el tema exacto de la Hoja de Programación o queda vacío con explicación; horas numéricas o null; tareas HT relacionadas con las HO correctas; contenidos semanales fieles a la fuente; tec_plan y tall_plan presentes en cada bloque con resources y transversal_criteria como listas; sin comentarios ni comas finales. Devuelve solo JSON.";
     }
 
     public function validatePayload(array $payload): array
     {
         $schemaVersion = (int) ($payload['schema_version'] ?? 0);
-        if (!in_array($schemaVersion, [1, 2, 3], true)) {
-            throw ValidationException::withMessages(['json_content' => 'La versión del esquema JSON no es compatible (se admite schema_version 1, 2 o 3).']);
+        if (!in_array($schemaVersion, [1, 2, 3, 4], true)) {
+            throw ValidationException::withMessages(['json_content' => 'La versión del esquema JSON no es compatible (se admite schema_version 1, 2, 3 o 4).']);
         }
 
         $metadata = $payload['metadata'] ?? null;
@@ -356,6 +376,33 @@ JSON;
                         if (!is_string($item) || trim($item) === '') {
                             throw ValidationException::withMessages(["json_content" => "{$planKey}.{$listKey} del bloque {$number} contiene un texto vacío o inválido."]);
                         }
+                    }
+                }
+
+                $resourceFields = ['materials', 'tools', 'machines', 'equipment', 'instruments', 'others'];
+                if (!isset($week[$planKey]['resources'])) $week[$planKey]['resources'] = [];
+                if (!is_array($week[$planKey]['resources'])) {
+                    throw ValidationException::withMessages(["json_content" => "{$planKey}.resources del bloque {$number} debe ser un objeto."]);
+                }
+                foreach ($resourceFields as $resourceField) {
+                    if (!isset($week[$planKey]['resources'][$resourceField])) $week[$planKey]['resources'][$resourceField] = [];
+                    if (!is_array($week[$planKey]['resources'][$resourceField])) {
+                        throw ValidationException::withMessages(["json_content" => "{$planKey}.resources.{$resourceField} del bloque {$number} debe ser una lista."]);
+                    }
+                    foreach ($week[$planKey]['resources'][$resourceField] as $resource) {
+                        if (!is_string($resource) || trim($resource) === '') {
+                            throw ValidationException::withMessages(["json_content" => "{$planKey}.resources.{$resourceField} contiene un recurso vacío o inválido."]);
+                        }
+                    }
+                }
+
+                if (!isset($week[$planKey]['transversal_criteria'])) $week[$planKey]['transversal_criteria'] = [];
+                if (!is_array($week[$planKey]['transversal_criteria'])) {
+                    throw ValidationException::withMessages(["json_content" => "{$planKey}.transversal_criteria del bloque {$number} debe ser una lista."]);
+                }
+                foreach ($week[$planKey]['transversal_criteria'] as $criterion) {
+                    if (!is_string($criterion) || trim($criterion) === '') {
+                        throw ValidationException::withMessages(["json_content" => "{$planKey}.transversal_criteria contiene un criterio vacío o inválido."]);
                     }
                 }
             }
@@ -500,6 +547,44 @@ JSON;
                                 'metadata' => ['target_modality' => $targetModality, 'plan_component' => $field],
                             ]);
                         }
+                    }
+
+                    $resourceTypes = [
+                        'materials' => 'MATERIALS',
+                        'tools' => 'TOOLS',
+                        'machines' => 'MACHINES',
+                        'equipment' => 'EQUIPMENT',
+                        'instruments' => 'INSTRUMENTS',
+                        'others' => 'OTHERS',
+                    ];
+                    foreach ($resourceTypes as $resourceField => $resourceType) {
+                        foreach (($plan['resources'][$resourceField] ?? []) as $position => $resource) {
+                            $week->contentItems()->create([
+                                'category' => $targetModality.'_RESOURCE',
+                                'content' => trim((string) $resource),
+                                'source_kind' => 'AI_SUGGESTION',
+                                'approved' => false,
+                                'position' => $position + 1,
+                                'metadata' => [
+                                    'target_modality' => $targetModality,
+                                    'plan_component' => 'resource',
+                                    'resource_type' => $resourceType,
+                                ],
+                            ]);
+                        }
+                    }
+                    foreach (($plan['transversal_criteria'] ?? []) as $position => $criterion) {
+                        $week->contentItems()->create([
+                            'category' => $targetModality.'_CRITERIA',
+                            'content' => trim((string) $criterion),
+                            'source_kind' => 'AI_SUGGESTION',
+                            'approved' => false,
+                            'position' => $position + 1,
+                            'metadata' => [
+                                'target_modality' => $targetModality,
+                                'plan_component' => 'transversal_criteria',
+                            ],
+                        ]);
                     }
                 }
             }
