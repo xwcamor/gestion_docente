@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Services\WeeklyScheduleService;
 use Illuminate\Validation\ValidationException;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 class WeeklyScheduleServiceTest extends TestCase
 {
