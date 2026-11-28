@@ -113,7 +113,7 @@ class AdminProfessorController extends Controller
             'institutional_id' => [
                 'nullable',
                 'string',
-                'max:80',
+                'max:255',
                 Rule::unique('institution_professor_profiles', 'institutional_id')
                     ->where(fn ($query) => $query->where('institution_id', $institutionId)),
             ],
@@ -198,7 +198,7 @@ class AdminProfessorController extends Controller
         $validator = Validator::make($request->all(), [
             'full_name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            'institutional_id' => ['nullable', 'string', 'max:80', $institutionalIdRule],
+            'institutional_id' => ['nullable', 'string', 'max:255', $institutionalIdRule],
             'school' => ['nullable', 'string', 'max:255'],
             'career' => ['nullable', 'string', 'max:255'],
             'password' => ['nullable', 'string', 'min:10', 'confirmed'],
