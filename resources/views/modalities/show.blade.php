@@ -11,8 +11,9 @@
     $scheduleWeekdays = [1 => 'Lunes', 2 => 'Martes', 3 => 'Miércoles', 4 => 'Jueves', 5 => 'Viernes', 6 => 'Sábado', 7 => 'Domingo'];
     $scheduleRows = old('schedules');
     if (!is_array($scheduleRows)) {
-        $scheduleRows = $modality->schedules->where('block_type', 'CLASS')
+        $scheduleRows = $modality->schedules
             ->groupBy(fn ($schedule) => implode('|', [
+                $schedule->block_type ?? 'CLASS',
                 $schedule->start_time,
                 $schedule->end_time,
                 $schedule->classroom ?? '',
@@ -25,6 +26,7 @@
                 'end_time' => substr($blocks->first()->end_time, 0, 5),
                 'classroom' => $blocks->first()->classroom,
                 'instruction_type' => $blocks->first()->instruction_type ?? 'THEORY',
+                'block_type' => $blocks->first()->block_type ?? 'CLASS',
                 'repeat_interval_weeks' => (int) ($blocks->first()->repeat_interval_weeks ?? 1),
             ])->values()->all();
     } else {
@@ -34,7 +36,7 @@
         }, $scheduleRows);
     }
     if (!$scheduleRows) {
-        $scheduleRows = [['days' => [], 'start_time' => '', 'end_time' => '', 'classroom' => '', 'instruction_type' => 'THEORY', 'repeat_interval_weeks' => 1]];
+        $scheduleRows = [['days' => [], 'start_time' => '', 'end_time' => '', 'classroom' => '', 'instruction_type' => 'THEORY', 'block_type' => 'CLASS', 'repeat_interval_weeks' => 1]];
     }
 @endphp
 <details class="card modality-section" id="calendar" @if($errors->any()) open @endif>
@@ -42,14 +44,14 @@
         <span class="modality-section-icon"><x-icon name="calendar-days" /></span>
         <span class="modality-section-title">
             <strong>Horario y calendario</strong>
-            <small>Fechas de dictado: {{ $modality->start_date?->format('d/m/Y') ?: 'Pendiente' }} – {{ $modality->end_date?->format('d/m/Y') ?: 'Pendiente' }}</small>
+            <small>{{ number_format($asyncWeeklyHoursCalculated, 2) }} h/semana asincrónicas · Fechas de dictado: {{ $modality->start_date?->format('d/m/Y') ?: 'Pendiente' }} – {{ $modality->end_date?->format('d/m/Y') ?: 'Pendiente' }}</small>
         </span>
         <span class="modality-section-count">{{ number_format($weeklyHoursCalculated, 2) }} h/semana · {{ $scheduledSessionCount }} sesiones</span>
         <x-section-status :status="$calendarStatus" />
         <x-icon name="chevron-right" class="modality-section-chevron" />
     </summary>
     <div class="modality-section-body">
-    @if($hasAnySchedule)
+    @if($modality->schedules->isNotEmpty())
         <div class="modality-weekly-overview">
             <div class="modality-day-chips">
                 @foreach($scheduleWeekdays as $day => $dayLabel)
@@ -57,7 +59,15 @@
                         <span class="modality-day-chip">
                             <b>{{ $dayLabel }}</b>
                             @foreach($schedulesByDay->get($day) as $schedule)
-                                <small>{{ substr($schedule->start_time, 0, 5) }}–{{ substr($schedule->end_time, 0, 5) }} · {{ ($schedule->instruction_type ?? 'THEORY') === 'LAB' ? 'Lab.' : 'Teoría' }}@if(($schedule->repeat_interval_weeks ?? 1) > 1) · cada {{ $schedule->repeat_interval_weeks }} sem.@endif</small>
+                                <small>
+                                    {{ substr($schedule->start_time, 0, 5) }}–{{ substr($schedule->end_time, 0, 5) }}
+                                    @if($schedule->block_type === 'ASYNC')
+                                        · HORAS ASINCRÓNICAS
+                                    @else
+                                        · {{ ($schedule->instruction_type ?? 'THEORY') === 'LAB' ? 'TALL' : 'TEC' }}
+                                    @endif
+                                    @if(($schedule->repeat_interval_weeks ?? 1) > 1) · cada {{ $schedule->repeat_interval_weeks }} sem.@endif
+                                </small>
                             @endforeach
                         </span>
                     @endif
@@ -67,7 +77,7 @@
     @endif
 
     <details class="panel schedule-config-panel" @if($errors->any()) open @endif>
-        <summary>Configurar fechas y bloques de clase</summary>
+        <summary>Configurar la carga horaria de esta modalidad</summary>
         <div class="panel-body">
             <form id="modality-schedule-form" method="POST" action="{{ route('modalities.update', $modality) }}" data-loading-form="1">
                 @csrf
@@ -80,8 +90,8 @@
                 </div>
 
                 <div class="schedule-editor-heading">
-                    <div><h3>Repetición semanal</h3><p class="help">Cada bloque se repite automáticamente en los días marcados, desde la fecha de inicio hasta la fecha de fin. Los feriados bloqueados se excluyen.</p></div>
-                    <span class="schedule-hours-chip">Total calculado: <strong id="weekly-hours-live">{{ number_format($weeklyHoursCalculated, 2) }} h</strong></span>
+                    <div><h3>Bloques semanales</h3><p class="help">Marca cada tramo como clase síncrona o como horas asincrónicas. Solo las clases síncronas crearán fechas y documentos.</p></div>
+                    <span class="schedule-hours-chip">Clases: <strong id="weekly-hours-live">{{ number_format($weeklyHoursCalculated, 2) }} h</strong></span>
                 </div>
                 <div id="schedule-editor" class="schedule-editor">
                     @foreach($scheduleRows as $index => $scheduleRow)
@@ -93,6 +103,13 @@
                                         <label class="weekday"><input type="checkbox" name="schedules[{{ $index }}][days][]" value="{{ $day }}" data-schedule-input data-schedule-day @checked(in_array($day, array_map('intval', $scheduleRow['days'] ?? []), true))> {{ mb_substr($dayLabel, 0, 3) }}</label>
                                     @endforeach
                                 </div>
+                            </div>
+                            <div>
+                                <label for="schedule-kind-{{ $index }}">Bloque</label>
+                                <select class="field" id="schedule-kind-{{ $index }}" name="schedules[{{ $index }}][block_type]" data-schedule-input>
+                                    <option value="CLASS" @selected(($scheduleRow['block_type'] ?? 'CLASS') === 'CLASS')>Clase síncrona</option>
+                                    <option value="ASYNC" @selected(($scheduleRow['block_type'] ?? 'CLASS') === 'ASYNC')>Horas asincrónicas</option>
+                                </select>
                             </div>
                             <div>
                                 <label for="schedule-type-{{ $index }}">Tipo</label>
@@ -140,16 +157,15 @@
                     <div class="calendar-preview-stats">
                         <div><small>Primera clase</small><strong id="preview-first">—</strong></div>
                         <div><small>Última clase efectiva</small><strong id="preview-last">—</strong></div>
-                        <div><small>Horas por semana</small><strong id="preview-weekly-hours">{{ number_format($weeklyHoursCalculated, 2) }} h</strong></div>
-                        <div><small>Feriados excluidos</small><strong id="preview-holidays">0</strong></div>
+                        <div><small>Horas síncronas / semana</small><strong id="preview-weekly-hours">{{ number_format($weeklyHoursCalculated, 2) }} h</strong></div>
+                        <div><small>Horas asincrónicas / semana</small><strong id="preview-async-hours">{{ number_format($asyncWeeklyHoursCalculated, 2) }} h</strong></div>
                     </div>
                     <p class="help" id="preview-note">Indica las fechas y registra los bloques para calcular.</p>
-                    <div id="preview-holidays-list" class="preview-holidays-list"></div>
                     <button class="btn btn-secondary btn-sm" type="button" id="adjust-end-date" disabled><x-icon name="calendar-check" /> Usar última clase como fecha final</button>
                     <details class="preview-details"><summary>Ver fechas programadas</summary><div id="preview-dates" class="preview-date-list"></div></details>
                 </div>
                 <div class="form-actions">
-                    <span class="help">Las horas se calculan automáticamente. Los feriados bloqueantes se marcarán en rojo y no generarán clase.</span>
+                    <span class="help">Las horas asincrónicas se conservan, pero no generan clases, planes de sesión ni controles de avance.</span>
                     <button class="btn" type="submit"><x-icon name="check" /> Guardar y recalcular</button>
                 </div>
             </form>
@@ -160,7 +176,7 @@
         <div class="alert alert-warning mt-16">Las fechas de dictado están registradas, pero esta modalidad todavía no tiene días ni bloques de clase. Agrégalos para generar sus sesiones académicas.</div>
     @endif
     @if($hasCourseDates && $hasClassSchedule)
-        <form method="POST" action="{{ route('modalities.rebuild', $modality) }}" class="mt-16" data-loading-form="1" data-confirm="Se volverán a calcular las sesiones con los bloques de teoría/laboratorio y los feriados actuales. ¿Deseas continuar?">
+        <form method="POST" action="{{ route('modalities.rebuild', $modality) }}" class="mt-16" data-loading-form="1" data-confirm="Se volverán a calcular las fechas de clase usando únicamente los bloques síncronos. ¿Deseas continuar?">
             @csrf
             <button class="btn btn-secondary btn-sm" type="submit"><x-icon name="layers" /> Recalcular calendario</button>
         </form>
@@ -320,7 +336,7 @@
 .schedule-editor-heading h3{margin:0 0 2px}
 .schedule-editor-heading .help{margin:0}
 .schedule-editor{display:grid;gap:6px}
-.schedule-row{display:grid;grid-template-columns:minmax(260px,1.6fr) minmax(112px,.8fr) minmax(105px,.75fr) minmax(105px,.75fr) minmax(105px,.75fr) minmax(140px,1fr) auto;align-items:end;gap:7px;padding:8px;border:1px solid #e0e8e5;border-radius:8px;background:#fbfcfb}
+.schedule-row{display:grid;grid-template-columns:minmax(250px,1.6fr) minmax(150px,.95fr) minmax(115px,.8fr) minmax(105px,.75fr) minmax(105px,.75fr) minmax(105px,.75fr) minmax(140px,1fr) auto;align-items:end;gap:7px;padding:8px;border:1px solid #e0e8e5;border-radius:8px;background:#fbfcfb}
 .schedule-days-field{min-width:0}
 .schedule-days-options{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
 .schedule-days-options .weekday{margin:0;padding:4px 5px;font-size:9px}
@@ -418,71 +434,75 @@ html[data-theme="dark"] .modality-section-icon{background:#24343b}
     if (!form) return;
     const editor = document.getElementById('schedule-editor');
     const addButton = document.getElementById('add-schedule');
-    const holidays = new Map(@json($blockedHolidays).map(item => [item.date, item.name]));
     const startInput = form.querySelector('[name="start_date"]');
     const endInput = form.querySelector('[name="end_date"]');
     const first = document.getElementById('preview-first');
     const last = document.getElementById('preview-last');
     const count = document.getElementById('preview-count');
-    const holidayCount = document.getElementById('preview-holidays');
     const weeklyLive = document.getElementById('weekly-hours-live');
     const weeklyPreview = document.getElementById('preview-weekly-hours');
+    const asyncPreview = document.getElementById('preview-async-hours');
     const note = document.getElementById('preview-note');
     const list = document.getElementById('preview-dates');
-    const holidayList = document.getElementById('preview-holidays-list');
     const adjust = document.getElementById('adjust-end-date');
+
     let lastTeachingDate = null;
     let nextIndex = Math.max(-1, ...[...editor.querySelectorAll('[name^="schedules["]')].map(input => {
         const match = input.name.match(/^schedules\[(\d+)\]/);
         return match ? Number(match[1]) : -1;
     })) + 1;
 
-    const fmt = date => new Intl.DateTimeFormat('es-PE',{day:'2-digit',month:'2-digit',year:'numeric'}).format(date);
-    const parse = value => value ? new Date(value+'T12:00:00') : null;
-    const dateKey = date => [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
-    const formatHours = minutes => (minutes/60).toLocaleString('es-PE',{minimumFractionDigits:0,maximumFractionDigits:2})+' h';
+    const fmt = date => new Intl.DateTimeFormat('es-PE', {day:'2-digit', month:'2-digit', year:'numeric'}).format(date);
+    const parse = value => value ? new Date(value + 'T12:00:00') : null;
+    const formatHours = minutes => (minutes / 60).toLocaleString('es-PE', {minimumFractionDigits:0, maximumFractionDigits:2}) + ' h';
 
     const blocks = () => [...editor.querySelectorAll('[data-schedule-row]')].flatMap(row => {
         const days = [...row.querySelectorAll('[data-schedule-day]:checked')].map(input => Number(input.value));
         const start = row.querySelector('[data-schedule-start]')?.value || '';
         const end = row.querySelector('[data-schedule-end]')?.value || '';
+        const blockType = row.querySelector('[name$="[block_type]"]')?.value || 'CLASS';
         if (!days.length || !start || !end || end <= start) return [];
-        const [sh,sm] = start.split(':').map(Number);
-        const [eh,em] = end.split(':').map(Number);
-        const minutes = (eh*60+em)-(sh*60+sm);
+
+        const [sh, sm] = start.split(':').map(Number);
+        const [eh, em] = end.split(':').map(Number);
+        const minutes = (eh * 60 + em) - (sh * 60 + sm);
         const interval = Math.max(1, Number(row.querySelector('[name$="[repeat_interval_weeks]"]')?.value || 1));
-        return days.map(day => ({day,start,end,minutes,interval}));
+        return days.map(day => ({day, start, end, minutes, interval, blockType}));
     });
 
-    const rowTemplate = index => `
-        <div class="schedule-row" data-schedule-row>
-            <div class="schedule-days-field"><label>Días</label><div class="schedule-days-options">
-                <label class="weekday"><input type="checkbox" name="schedules[${index}][days][]" value="1" data-schedule-input data-schedule-day> Lun</label>
-                <label class="weekday"><input type="checkbox" name="schedules[${index}][days][]" value="2" data-schedule-input data-schedule-day> Mar</label>
-                <label class="weekday"><input type="checkbox" name="schedules[${index}][days][]" value="3" data-schedule-input data-schedule-day> Mié</label>
-                <label class="weekday"><input type="checkbox" name="schedules[${index}][days][]" value="4" data-schedule-input data-schedule-day> Jue</label>
-                <label class="weekday"><input type="checkbox" name="schedules[${index}][days][]" value="5" data-schedule-input data-schedule-day> Vie</label>
-                <label class="weekday"><input type="checkbox" name="schedules[${index}][days][]" value="6" data-schedule-input data-schedule-day> Sáb</label>
-                <label class="weekday"><input type="checkbox" name="schedules[${index}][days][]" value="7" data-schedule-input data-schedule-day> Dom</label>
-            </div></div>
-            <div><label for="schedule-type-${index}">Tipo</label><select class="field" id="schedule-type-${index}" name="schedules[${index}][instruction_type]" data-schedule-input><option value="THEORY">Teoría</option><option value="LAB">Laboratorio</option></select></div>
-            <div><label for="schedule-interval-${index}">Repetir cada</label><select class="field" id="schedule-interval-${index}" name="schedules[${index}][repeat_interval_weeks]" data-schedule-input><option value="1">1 semana</option><option value="2">2 semanas</option><option value="3">3 semanas</option><option value="4">4 semanas</option></select></div>
-            <div><label for="schedule-start-${index}">Desde</label><input class="field" id="schedule-start-${index}" type="time" step="900" name="schedules[${index}][start_time]" data-schedule-input data-schedule-start></div>
-            <div><label for="schedule-end-${index}">Hasta</label><input class="field" id="schedule-end-${index}" type="time" step="900" name="schedules[${index}][end_time]" data-schedule-input data-schedule-end></div>
-            <div><label for="schedule-room-${index}">Aula / ambiente</label><input class="field" id="schedule-room-${index}" name="schedules[${index}][classroom]" maxlength="100" placeholder="Ej. LAB 103" data-schedule-input></div>
-            <div class="schedule-remove-cell"><label aria-hidden="true">&nbsp;</label><button class="btn btn-danger btn-sm" type="button" data-remove-schedule>× Quitar</button></div>
-        </div>`;
+    const rowTemplate = index => [
+        '<div class="schedule-row" data-schedule-row>',
+        '<div class="schedule-days-field"><label>Días</label><div class="schedule-days-options">',
+        '<label class="weekday"><input type="checkbox" name="schedules['+index+'][days][]" value="1" data-schedule-input data-schedule-day> Lun</label>',
+        '<label class="weekday"><input type="checkbox" name="schedules['+index+'][days][]" value="2" data-schedule-input data-schedule-day> Mar</label>',
+        '<label class="weekday"><input type="checkbox" name="schedules['+index+'][days][]" value="3" data-schedule-input data-schedule-day> Mié</label>',
+        '<label class="weekday"><input type="checkbox" name="schedules['+index+'][days][]" value="4" data-schedule-input data-schedule-day> Jue</label>',
+        '<label class="weekday"><input type="checkbox" name="schedules['+index+'][days][]" value="5" data-schedule-input data-schedule-day> Vie</label>',
+        '<label class="weekday"><input type="checkbox" name="schedules['+index+'][days][]" value="6" data-schedule-input data-schedule-day> Sáb</label>',
+        '<label class="weekday"><input type="checkbox" name="schedules['+index+'][days][]" value="7" data-schedule-input data-schedule-day> Dom</label>',
+        '</div></div>',
+        '<div><label for="schedule-kind-'+index+'">Bloque</label><select class="field" id="schedule-kind-'+index+'" name="schedules['+index+'][block_type]" data-schedule-input><option value="CLASS">Clase síncrona</option><option value="ASYNC">Horas asincrónicas</option></select></div>',
+        '<div><label for="schedule-type-'+index+'">Tipo de clase</label><select class="field" id="schedule-type-'+index+'" name="schedules['+index+'][instruction_type]" data-schedule-input><option value="THEORY">Teoría</option><option value="LAB">Laboratorio</option></select></div>',
+        '<div><label for="schedule-interval-'+index+'">Repetir cada</label><select class="field" id="schedule-interval-'+index+'" name="schedules['+index+'][repeat_interval_weeks]" data-schedule-input><option value="1">1 semana</option><option value="2">2 semanas</option><option value="3">3 semanas</option><option value="4">4 semanas</option></select></div>',
+        '<div><label for="schedule-start-'+index+'">Desde</label><input class="field" id="schedule-start-'+index+'" type="time" step="900" name="schedules['+index+'][start_time]" data-schedule-input data-schedule-start></div>',
+        '<div><label for="schedule-end-'+index+'">Hasta</label><input class="field" id="schedule-end-'+index+'" type="time" step="900" name="schedules['+index+'][end_time]" data-schedule-input data-schedule-end></div>',
+        '<div><label for="schedule-room-'+index+'">Aula / ambiente (solo clases)</label><input class="field" id="schedule-room-'+index+'" name="schedules['+index+'][classroom]" maxlength="100" placeholder="Ej. LAB 103" data-schedule-input></div>',
+        '<div class="schedule-remove-cell"><label aria-hidden="true">&nbsp;</label><button class="btn btn-danger btn-sm" type="button" data-remove-schedule>× Quitar</button></div>',
+        '</div>'
+    ].join('');
 
     addButton?.addEventListener('click', () => {
         editor.insertAdjacentHTML('beforeend', rowTemplate(nextIndex++));
         calculate();
     });
+
     editor.addEventListener('click', event => {
         const remove = event.target.closest('[data-remove-schedule]');
         if (!remove) return;
         remove.closest('[data-schedule-row]')?.remove();
         calculate();
     });
+
     form.addEventListener('input', event => {
         if (event.target.matches('[data-schedule-input], [name="start_date"], [name="end_date"]')) calculate();
     });
@@ -492,30 +512,47 @@ html[data-theme="dark"] .modality-section-icon{background:#24343b}
 
     function calculate() {
         list.innerHTML = '';
-        holidayList.innerHTML = '';
         lastTeachingDate = null;
+
         const from = parse(startInput.value);
         const to = parse(endInput.value);
         const currentBlocks = blocks();
-        const weeklyMinutes = currentBlocks.reduce((sum, block) => sum + (block.minutes / block.interval), 0);
-        weeklyLive.textContent = formatHours(weeklyMinutes);
-        weeklyPreview.textContent = formatHours(weeklyMinutes);
+        const classBlocks = currentBlocks.filter(block => block.blockType === 'CLASS');
+        const asyncBlocks = currentBlocks.filter(block => block.blockType === 'ASYNC');
+        const weeklyClassMinutes = classBlocks.reduce((sum, block) => sum + (block.minutes / block.interval), 0);
+        const weeklyAsyncMinutes = asyncBlocks.reduce((sum, block) => sum + (block.minutes / block.interval), 0);
 
-        if (!from || !to || from > to || !currentBlocks.length) {
-            first.textContent = '—'; last.textContent = '—'; count.textContent = 'Pendiente'; holidayCount.textContent = '0';
-            note.textContent = 'Indica un rango válido y agrega bloques completos con día y horas.';
+        weeklyLive.textContent = formatHours(weeklyClassMinutes);
+        weeklyPreview.textContent = formatHours(weeklyClassMinutes);
+        asyncPreview.textContent = formatHours(weeklyAsyncMinutes);
+
+        if (!from || !to || from > to) {
+            first.textContent = '—';
+            last.textContent = '—';
+            count.textContent = 'Pendiente';
+            note.textContent = 'Indica un rango válido para calcular las fechas de las clases síncronas.';
+            adjust.disabled = true;
+            return;
+        }
+
+        if (!classBlocks.length) {
+            first.textContent = '—';
+            last.textContent = '—';
+            count.textContent = '0 clases';
+            note.textContent = asyncBlocks.length
+                ? 'Se conservarán las horas asincrónicas, pero todavía no hay clases síncronas para generar fechas.'
+                : 'Agrega al menos un bloque de clase síncrona para generar la programación.';
             adjust.disabled = true;
             return;
         }
 
         const scheduledDates = new Map();
-        const excluded = new Map();
         let sessions = 0;
         const cursor = new Date(from);
+
         while (cursor <= to) {
-            const key = dateKey(cursor);
             const day = cursor.getDay() === 0 ? 7 : cursor.getDay();
-            const dayBlocks = currentBlocks.filter(block => {
+            const dayBlocks = classBlocks.filter(block => {
                 if (block.day !== day) return false;
                 const firstOccurrence = new Date(from);
                 while ((firstOccurrence.getDay() === 0 ? 7 : firstOccurrence.getDay()) !== block.day) {
@@ -524,50 +561,31 @@ html[data-theme="dark"] .modality-section-icon{background:#24343b}
                 const weeksSinceFirst = Math.floor((cursor.getTime() - firstOccurrence.getTime()) / (7 * 86400000));
                 return weeksSinceFirst >= 0 && weeksSinceFirst % block.interval === 0;
             });
+
             if (dayBlocks.length) {
-                if (holidays.has(key)) excluded.set(key,{date:new Date(cursor),name:holidays.get(key),blocks:dayBlocks.length});
-                else { scheduledDates.set(key,{date:new Date(cursor),blocks:dayBlocks.length}); sessions += dayBlocks.length; }
+                scheduledDates.set(cursor.toDateString(), {date:new Date(cursor), blocks:dayBlocks.length});
+                sessions += dayBlocks.length;
             }
-            cursor.setDate(cursor.getDate()+1);
+            cursor.setDate(cursor.getDate() + 1);
         }
 
         const dates = [...scheduledDates.values()];
-        const excludedDates = [...excluded.values()];
         const firstDate = dates[0]?.date || null;
-        const lastDate = dates[dates.length-1]?.date || null;
+        const lastDate = dates[dates.length - 1]?.date || null;
         first.textContent = firstDate ? fmt(firstDate) : '—';
         last.textContent = lastDate ? fmt(lastDate) : '—';
-        count.textContent = sessions+' bloques programados';
-        holidayCount.textContent = String(excludedDates.length);
+        count.textContent = sessions + ' clases síncronas';
         lastTeachingDate = lastDate;
 
         dates.forEach(item => {
             const element = document.createElement('div');
             element.className = 'preview-date';
-            element.textContent = fmt(item.date)+' · '+item.blocks+' bloque(s)';
+            element.textContent = fmt(item.date) + ' · ' + item.blocks + ' bloque(s)';
             list.appendChild(element);
         });
-        if (excludedDates.length) {
-            excludedDates.forEach(item => {
-                const warning = document.createElement('div');
-                warning.className = 'preview-holiday-warning';
-                const strong = document.createElement('strong');
-                strong.textContent = fmt(item.date)+' · '+item.name;
-                const detail = document.createElement('span');
-                detail.textContent = ' — No se programará clase ('+item.blocks+' bloque(s) excluidos).';
-                warning.append(strong,detail);
-                holidayList.appendChild(warning);
-            });
-        } else {
-            const ok = document.createElement('div');
-            ok.className = 'preview-no-holidays';
-            ok.textContent = 'No hay feriados bloqueantes dentro de las fechas y días seleccionados.';
-            holidayList.appendChild(ok);
-        }
 
-        const endKey = dateKey(to);
         const endDay = to.getDay() === 0 ? 7 : to.getDay();
-        const endIsClassDay = currentBlocks.some(block => {
+        const endIsClassDay = classBlocks.some(block => {
             if (block.day !== endDay) return false;
             const firstOccurrence = new Date(from);
             while ((firstOccurrence.getDay() === 0 ? 7 : firstOccurrence.getDay()) !== block.day) {
@@ -575,17 +593,23 @@ html[data-theme="dark"] .modality-section-icon{background:#24343b}
             }
             const weeksSinceFirst = Math.floor((to.getTime() - firstOccurrence.getTime()) / (7 * 86400000));
             return weeksSinceFirst >= 0 && weeksSinceFirst % block.interval === 0;
-        }) && !holidays.has(endKey);
-        note.textContent = sessions+' bloques dentro del rango; '+excludedDates.length+' fecha(s) feriada(s) excluida(s).'
-            +(!endIsClassDay && lastTeachingDate ? ' La fecha final no es lectiva: la última clase efectiva será '+fmt(lastTeachingDate)+'.' : '');
+        });
+
+        note.textContent = sessions + ' clases síncronas programadas; las horas asincrónicas no generan sesiones.'
+            + (!endIsClassDay && lastTeachingDate ? ' La última clase efectiva será ' + fmt(lastTeachingDate) + '.' : '');
         adjust.disabled = !lastTeachingDate || lastTeachingDate.getTime() === to.getTime();
     }
 
     adjust.addEventListener('click', () => {
         if (!lastTeachingDate) return;
-        endInput.value = [lastTeachingDate.getFullYear(),String(lastTeachingDate.getMonth()+1).padStart(2,'0'),String(lastTeachingDate.getDate()).padStart(2,'0')].join('-');
+        endInput.value = [
+            lastTeachingDate.getFullYear(),
+            String(lastTeachingDate.getMonth() + 1).padStart(2, '0'),
+            String(lastTeachingDate.getDate()).padStart(2, '0')
+        ].join('-');
         calculate();
     });
+
     calculate();
 })();
 
