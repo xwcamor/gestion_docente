@@ -14,7 +14,7 @@ class User extends Authenticatable
 {
     use HasFactory, Notifiable;
 
-    protected $fillable = ['name', 'email', 'password', 'role', 'is_active', 'sidebar_visible', 'accent_color', 'sidebar_color'];
+    protected $fillable = ['name', 'email', 'password', 'role', 'is_active', 'is_platform_admin', 'sidebar_visible', 'accent_color', 'sidebar_color'];
     protected $hidden = ['password', 'remember_token'];
 
     protected function casts(): array
@@ -23,6 +23,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'is_platform_admin' => 'boolean',
             'sidebar_visible' => 'boolean',
         ];
     }
@@ -40,6 +41,11 @@ class User extends Authenticatable
     public function employmentRelationships(): HasMany
     {
         return $this->hasMany(EmploymentRelationship::class);
+    }
+
+    public function isPlatformAdmin(): bool
+    {
+        return (bool) $this->is_platform_admin;
     }
 
     public function isAdmin(): bool
