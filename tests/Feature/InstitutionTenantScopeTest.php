@@ -243,6 +243,140 @@ class InstitutionTenantScopeTest extends TestCase
         $this->assertSame('CARRERA B', $secondTenantProfessor->career);
     }
 
+    public function test_platform_admin_can_create_a_tenant_account_with_a_separate_profile(): void
+    {
+        $origin = Institution::query()->create([
+            'code' => 'PLATFORM_ORIGIN',
+            'slug' => 'platform-origin',
+            'name' => 'Platform Origin',
+            'status' => 'active',
+        ]);
+        $target = Institution::query()->create([
+            'code' => 'PLATFORM_TARGET',
+            'slug' => 'platform-target',
+            'name' => 'Platform Target',
+            'status' => 'active',
+        ]);
+
+        $platformAdmin = User::query()->create([
+            'name' => 'Platform Admin',
+            'email' => 'platform-admin@example.test',
+            'password' => 'password',
+            'role' => 'profesor',
+            'is_active' => true,
+            'is_platform_admin' => true,
+        ]);
+
+        // The platform administrator has a home tenant different from the target.
+        InstitutionMembership::query()->create([
+            'institution_id' => $origin->id,
+            'user_id' => $platformAdmin->id,
+            'role' => 'teacher',
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($platformAdmin);
+
+        $this->post("/plataforma/instituciones/{$target->id}/cuentas", [
+            'new_full_name' => 'Docente Nuevo',
+            'new_email' => 'docente-nuevo@example.test',
+            'new_role' => 'admin',
+            'new_password' => 'PasswordSeguro123',
+            'new_password_confirmation' => 'PasswordSeguro123',
+            'new_institutional_id' => 'DOC-900',
+            'new_school' => 'Escuela Destino',
+            'new_career' => 'Carrera Destino',
+        ])->assertRedirect();
+
+        $createdUser = User::query()->where('email', 'docente-nuevo@example.test')->firstOrFail();
+        $this->assertSame('Docente Nuevo', $createdUser->name);
+
+        $membership = InstitutionMembership::query()
+            ->where('user_id', $createdUser->id)
+            ->firstOrFail();
+
+        $this->assertSame((int) $target->id, (int) $membership->institution_id);
+        $this->assertSame('admin', $membership->role);
+        $this->assertSame('active', $membership->status);
+
+        $profile = DB::table('institution_professor_profiles')
+            ->where('institution_id', $target->id)
+            ->where('professor_id', $createdUser->professor->id)
+            ->first();
+
+        $this->assertNotNull($profile);
+        $this->assertSame('DOC-900', $profile->institutional_id);
+        $this->assertSame('ESCUELA DESTINO', $profile->school);
+        $this->assertSame('CARRERA DESTINO', $profile->career);
+
+        $this->assertDatabaseMissing('institution_professor_profiles', [
+            'institution_id' => $origin->id,
+            'professor_id' => $createdUser->professor->id,
+        ]);
+    }
+
+    public function test_platform_admin_can_link_an_existing_account_and_initialize_its_tenant_profile(): void
+    {
+        $origin = Institution::query()->create([
+            'code' => 'LINK_ORIGIN',
+            'slug' => 'link-origin',
+            'name' => 'Link Origin',
+            'status' => 'active',
+        ]);
+        $target = Institution::query()->create([
+            'code' => 'LINK_TARGET',
+            'slug' => 'link-target',
+            'name' => 'Link Target',
+            'status' => 'active',
+        ]);
+
+        $platformAdmin = User::query()->create([
+            'name' => 'Platform Admin',
+            'email' => 'platform-link@example.test',
+            'password' => 'password',
+            'role' => 'profesor',
+            'is_active' => true,
+            'is_platform_admin' => true,
+        ]);
+        InstitutionMembership::query()->create([
+            'institution_id' => $origin->id,
+            'user_id' => $platformAdmin->id,
+            'role' => 'teacher',
+            'status' => 'active',
+        ]);
+
+        $existingUser = User::query()->create([
+            'name' => 'Docente Existente',
+            'email' => 'existente@example.test',
+            'password' => 'password',
+            'role' => 'profesor',
+            'is_active' => true,
+        ]);
+        $existingUser->professor()->create(['full_name' => $existingUser->name]);
+
+        $this->actingAs($platformAdmin);
+
+        $this->post("/plataforma/instituciones/{$target->id}/membresias", [
+            'email' => $existingUser->email,
+            'role' => 'teacher',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('institution_memberships', [
+            'institution_id' => $target->id,
+            'user_id' => $existingUser->id,
+            'role' => 'teacher',
+            'status' => 'active',
+        ]);
+
+        $this->assertDatabaseHas('institution_professor_profiles', [
+            'institution_id' => $target->id,
+            'professor_id' => $existingUser->professor->id,
+            'institutional_id' => null,
+            'school' => null,
+            'career' => null,
+        ]);
+    }
+
     public function test_user_with_multiple_memberships_must_select_one_before_querying_tenant_data(): void
     {
         $first = Institution::query()->create([
