@@ -62,7 +62,7 @@ class InstitutionTenantScopeTest extends TestCase
             $table->string('career')->nullable();
             $table->timestamps();
             $table->unique(['institution_id', 'professor_id']);
-            $table->unique(['institution_id', 'institutional_id']);
+            $table->index(['institution_id', 'institutional_id']);
         });
 
         Schema::create('institution_memberships', function (Blueprint $table): void {
