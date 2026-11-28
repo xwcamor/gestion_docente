@@ -26,6 +26,14 @@ jobs:
           coverage: none
           tools: composer:v2
 
+      - name: Prepare Laravel writable directories
+        run: |
+          mkdir -p bootstrap/cache
+          mkdir -p storage/framework/cache/data
+          mkdir -p storage/framework/sessions
+          mkdir -p storage/framework/views
+          mkdir -p storage/logs
+
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
 
