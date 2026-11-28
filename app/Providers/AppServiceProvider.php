@@ -64,7 +64,7 @@ class AppServiceProvider extends ServiceProvider
                             $branding[$key] = $tenantBranding[$key];
                         }
                     }
-                } catch (\\Throwable) {
+                } catch (\Throwable) {
                     // A platform administrator may enter the platform area
                     // without selecting a tenant. Global branding is safe here.
                 }
