@@ -164,7 +164,7 @@ También se agregó:
 - Validación de membresía en el middleware que protege los módulos autenticados.
 - Gestión de acceso por membresía institucional en lugar de activar/desactivar la identidad global de una persona.
 
-La selección de institución y el aislamiento por modelos están implementados, pero todavía requieren pruebas funcionales en Laragon. No se debe habilitar una segunda institución para operación real hasta terminar la administración de tenants/membresías y comprobar accesos cruzados.
+La selección de institución y el aislamiento por modelos están implementados. La administración de tenants/membresías se añadió en la fase 5; todavía se requieren pruebas funcionales en Laragon y comprobaciones de acceso cruzado con dos instituciones de prueba.
 
 ## Fase 5: administración inicial de plataforma y membresías
 
@@ -185,18 +185,35 @@ Para habilitar el primer administrador, después de ejecutar `php artisan migrat
 php artisan gestion:plataforma-admin correo-del-administrador@dominio.com
 ```
 
-La asignación de membresías reutiliza el perfil docente global que existe hoy. Por eso, si una misma persona pertenece a más de una institución, su ID institucional, escuela y carrera aún no pueden mantenerse de forma independiente por tenant. La solución de perfiles académicos institucionales separados queda pendiente.
+La asignación de membresías reutiliza la identidad y el perfil docente base, pero los campos académicos se separaron por tenant en la fase 6 descrita a continuación.
 
 Las pruebas `InstitutionTenantScopeTest` verifican tres comportamientos de la capa raíz: una cuenta con membresías múltiples solo consulta ciclos de la institución seleccionada, una cuenta con más de una membresía no consulta datos sin seleccionar un tenant y el `institution_id` de un ciclo nuevo se toma del contexto autenticado aunque el formulario intente enviar otro valor. Estas pruebas son una primera barrera; no reemplazan las pruebas integrales de todas las relaciones y controladores.
 
+## Fase 6: fichas docentes independientes por institución
+
+La migración `2026_11_28_000002_create_institution_professor_profiles_table.php` añade `institution_professor_profiles`, relacionada con el registro `professors` histórico y con la institución. Existe una ficha por cada combinación `institution_id + professor_id`.
+
+- La tabla mantiene el ID institucional, la escuela y la carrera de cada docente por institución.
+- La migración copia estos valores de la tabla `professors` para todas las membresías existentes. No cambia `professor_id`, ciclos, grupos ni documentos.
+- `professors` se mantiene como identidad docente estable para no romper las claves foráneas históricas. El nombre completo acompaña a la cuenta global.
+- Los accesores de `Professor` resuelven `institutional_id`, `school` y `career` desde la ficha del tenant seleccionado. Cuando una solicitud autenticada no tiene una ficha institucional, no se muestran como respaldo los valores globales antiguos.
+- **Mi perfil** guarda los datos personales y de acceso en `users`; el ID institucional, escuela y carrera se guardan solo en la ficha de la institución activa.
+- **Gestión de cuentas** permite modificar la ficha institucional incluso cuando la persona está vinculada a otros tenants. Para cuentas compartidas, nombre, correo y contraseña quedan como campos de identidad global y no se pueden cambiar desde la administración de una institución.
+- El comando `gestion:crear-profesor` y la asignación de membresías desde la administración de plataforma crean la ficha del tenant correspondiente. La operación de plataforma usa explícitamente la institución de destino y no el tenant del administrador que ejecuta la acción.
+- Se añadió una prueba para comprobar que una misma cuenta devuelve distinto ID, escuela y carrera al cambiar de institución.
+
+La validación de ID institucional evita duplicados dentro de la misma institución en los formularios de perfil y administración. El índice de consulta es no único para que la migración pueda conservar instalaciones históricas que ya tuvieran identificadores repetidos; los datos duplicados heredados deben revisarse antes de imponer una restricción física única.
+
 ### Lo que todavía falta para SaaS completo
 
-- Pantalla administrativa de alta/edición/suspensión de instituciones.
-- Flujo para invitar una cuenta ya existente a otra institución y asignar su rol de miembro.
-- Administración de administradores por institución y permisos de plataforma separados.
-- Revisar los campos del perfil docente que aún son globales (escuela, carrera e identificador institucional) para permitir valores distintos por institución.
-- Revisión final de consultas SQL directas y pruebas automatizadas de separación entre dos tenants.
-- Configurar plantillas Excel, módulos habilitados y branding para cada institución.
+- [x] Pantalla administrativa de alta/edición/suspensión de instituciones.
+- [x] Vincular cuentas existentes con rol, estado y vigencia por institución.
+- [x] Separar ID institucional, escuela y carrera por institución conservando la identidad docente global.
+- [ ] Crear invitaciones y cuentas docentes nuevas desde la administración de plataforma, sin tener que crear primero un perfil.
+- [ ] Separar la información restante del perfil laboral (por ejemplo, datos de contrato y dedicación) si se configura por institución.
+- [ ] Revisión integral de consultas SQL directas y relaciones hijas en todos los módulos.
+- [ ] Pruebas automatizadas completas de autorización/aislamiento y verificación funcional en Laragon con dos instituciones.
+- [ ] Configurar plantillas Excel, módulos habilitados y branding para cada institución.
 
 ### Checklist de portabilidad
 
@@ -211,6 +228,7 @@ Las pruebas `InstitutionTenantScopeTest` verifican tres comportamientos de la ca
 - [x] Añadir selector/cambio de institución para usuarios con varias membresías.
 - [x] Implementar administración de instituciones y asignación de membresías a otras cuentas.
 - [ ] Verificar en Laragon los datos actuales y las acciones principales del sistema.
+- [x] Crear una ficha docente por institución y probar que sus datos cambian según el tenant seleccionado.
 - [ ] Crear dos tenants de prueba y demostrar que usuarios de uno no pueden consultar ni modificar los registros del otro.
 - [x] Añadir pruebas de alcance de ciclos por institución seleccionada, bloqueo sin contexto y protección del tenant al crear un registro raíz.
 - [ ] Completar pruebas automatizadas de autorización de todos los módulos y relaciones hijas con dos tenants.
