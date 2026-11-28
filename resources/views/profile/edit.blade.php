@@ -42,7 +42,7 @@
                 </div>
                 <div class="form-field">
                     <label for="institutional_id">ID institucional</label>
-                    <input class="field" id="institutional_id" name="institutional_id" value="{{ old('institutional_id', $user->professor->institutional_id) }}" maxlength="80">
+                    <input class="field" id="institutional_id" name="institutional_id" value="{{ old('institutional_id', $user->professor->institutional_id) }}" maxlength="255">
                     @error('institutional_id')<p class="field-error">{{ $message }}</p>@enderror
                 </div>
                 <div class="form-field">
