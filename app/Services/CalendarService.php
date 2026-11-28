@@ -211,6 +211,46 @@ class CalendarService
     }
 
     /**
+     * Clear previously generated class dates when a modality no longer has a
+     * complete range or synchronous schedule. History is retained as cancelled
+     * and generated workbooks are marked stale.
+     */
+    public function clearScheduledClasses(CourseModality $modality, string $reason): int
+    {
+        if (!$modality->active) {
+            throw ValidationException::withMessages([
+                'modality' => 'No se puede modificar el calendario de una modalidad desactivada.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($modality, $reason): int {
+            $sessions = ClassSession::query()
+                ->where('course_modality_id', $modality->id)
+                ->whereNotIn('status', ['cancelled'])
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($sessions as $session) {
+                $session->update([
+                    'status' => 'cancelled',
+                    'system_note' => $reason,
+                ]);
+            }
+
+            foreach (GeneratedDocument::query()
+                ->where('course_modality_id', $modality->id)
+                ->get() as $document) {
+                $metadata = $document->metadata ?? [];
+                $metadata['stale'] = true;
+                $metadata['stale_reason'] = $reason;
+                $document->update(['metadata' => $metadata]);
+            }
+
+            return $sessions->count();
+        });
+    }
+
+    /**
      * Combine synchronous time segments that occur on the same real class day.
      * Asynchronous blocks are excluded before calling this method.
      *
