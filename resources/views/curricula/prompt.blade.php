@@ -3,15 +3,18 @@
 @section('content')
 <div class="page-head">
     <div>
-        <h1>Generar programación con ChatGPT</h1>
-        <p class="subhead">Prepara el chat, genera el JSON y tráelo aquí para revisarlo e importarlo.</p>
+        <p class="eyebrow">Modo alternativo</p>
+        <h1>Continuar análisis de la malla</h1>
+        <p class="subhead">Alternativa manual si el servicio automático no está disponible.</p>
     </div>
     <a class="btn btn-secondary" href="{{ route('curricula.show', $assignment) }}"><x-icon name="arrow-left" /> Volver</a>
 </div>
 
+<div class="alert alert-info">Este paso solo se utiliza cuando el análisis automático no está configurado o no pudo completarse. En el flujo normal, Gestión Docente analiza el PDF y abre directamente la revisión.</div>
+
 <ol class="curriculum-stepper" aria-label="Pasos de importación">
     <li class="is-complete"><span class="step-number"><x-icon name="check" size="13" /></span><span><strong>PDF</strong><small>Subido</small></span></li>
-    <li class="is-active" aria-current="step"><span class="step-number">2</span><span><strong>ChatGPT</strong><small>Generar JSON</small></span></li>
+    <li class="is-active" aria-current="step"><span class="step-number">2</span><span><strong>Modo alternativo</strong><small>Revisar salida</small></span></li>
     <li><span class="step-number">3</span><span><strong>Importar</strong><small>Revisar datos</small></span></li>
 </ol>
 
@@ -41,7 +44,7 @@
     </div>
 
     <section class="prompt-wizard-panel" data-wizard-panel="prepare" aria-labelledby="prepare-chatgpt-title">
-        <h3 id="prepare-chatgpt-title" tabindex="-1">1. Adjunta el PDF y copia el prompt</h3>
+        <h3 id="prepare-chatgpt-title" tabindex="-1">1. Adjunta el PDF y copia las instrucciones</h3>
         <p>Abre ChatGPT en otra pestaña, adjunta el mismo PDF que subiste a Gestión Docente y después copia este prompt en ese chat.</p>
         <a class="btn btn-secondary" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer"><x-icon name="external-link" /> Abrir ChatGPT</a>
 
