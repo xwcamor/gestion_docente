@@ -34,6 +34,15 @@ Route::middleware('auth')->group(function () {
     Route::post('/instituciones/seleccionar', [InstitutionContextController::class, 'switch'])->name('institution.switch');
 });
 
+Route::middleware(['auth', 'platform-admin'])->prefix('plataforma')->name('platform.')->group(function () {
+    Route::get('/instituciones', [PlatformInstitutionController::class, 'index'])->name('institutions.index');
+    Route::post('/instituciones', [PlatformInstitutionController::class, 'store'])->name('institutions.store');
+    Route::get('/instituciones/{institution}', [PlatformInstitutionController::class, 'show'])->name('institutions.show');
+    Route::patch('/instituciones/{institution}', [PlatformInstitutionController::class, 'update'])->name('institutions.update');
+    Route::post('/instituciones/{institution}/membresias', [PlatformInstitutionController::class, 'storeMembership'])->name('institutions.memberships.store');
+    Route::patch('/instituciones/{institution}/membresias/{membership}', [PlatformInstitutionController::class, 'updateMembership'])->name('institutions.memberships.update');
+});
+
 Route::middleware(['auth', 'professor'])->group(function () {
     Route::get('/perfil', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/perfil', [ProfileController::class, 'update'])->name('profile.update');
