@@ -75,7 +75,52 @@
 <section class="card institution-config-card">
     <div class="institution-config-section-head">
         <div>
-            <p class="eyebrow">02 · Reglas académicas</p>
+            <p class="eyebrow">02 · Identidad visual</p>
+            <h2>Marca de la institución</h2>
+            <p>Personaliza el nombre, las siglas y los colores que verán las cuentas de este tenant.</p>
+        </div>
+    </div>
+    <form method="POST" action="{{ route('admin.institution.branding.update') }}" class="institution-config-form">
+        @csrf
+        @method('PATCH')
+        <div class="institution-config-grid">
+            <div class="form-field">
+                <label for="brand_name">Nombre del sistema</label>
+                <input class="field" id="brand_name" name="brand_name" value="{{ old('brand_name', $branding['name']) }}" maxlength="100" required>
+                @error('brand_name')<p class="field-error">{{ $message }}</p>@enderror
+            </div>
+            <div class="form-field">
+                <label for="brand_short_name">Siglas o nombre corto</label>
+                <input class="field" id="brand_short_name" name="brand_short_name" value="{{ old('brand_short_name', $branding['short_name']) }}" maxlength="20" required data-uppercase>
+                @error('brand_short_name')<p class="field-error">{{ $message }}</p>@enderror
+            </div>
+            <div class="form-field">
+                <label for="brand_subtitle">Descripción breve</label>
+                <input class="field" id="brand_subtitle" name="brand_subtitle" value="{{ old('brand_subtitle', $branding['subtitle']) }}" maxlength="80">
+                @error('brand_subtitle')<p class="field-error">{{ $message }}</p>@enderror
+            </div>
+            <div class="form-field">
+                <label for="brand_primary_color">Color principal</label>
+                <input class="field" type="color" id="brand_primary_color" name="brand_primary_color" value="{{ old('brand_primary_color', $branding['primary_color']) }}" required>
+                @error('brand_primary_color')<p class="field-error">{{ $message }}</p>@enderror
+            </div>
+            <div class="form-field">
+                <label for="brand_primary_hover">Color al interactuar</label>
+                <input class="field" type="color" id="brand_primary_hover" name="brand_primary_hover" value="{{ old('brand_primary_hover', $branding['primary_hover']) }}" required>
+                @error('brand_primary_hover')<p class="field-error">{{ $message }}</p>@enderror
+            </div>
+        </div>
+        <div class="institution-config-form-footer">
+            <span>La marca se guarda en esta institución. El logo personalizado y las plantillas institucionales se configuran por separado.</span>
+            <button class="btn" type="submit"><x-icon name="palette" size="15" /> Guardar identidad visual</button>
+        </div>
+    </form>
+</section>
+
+<section class="card institution-config-card">
+    <div class="institution-config-section-head">
+        <div>
+            <p class="eyebrow">03 · Reglas académicas</p>
             <h2>Duración de los periodos de estudio</h2>
             <p>Son opciones permitidas para las mallas; la duración concreta se asigna a cada carrera.</p>
         </div>
@@ -107,7 +152,7 @@
 <section class="card institution-config-card">
     <div class="institution-config-section-head">
         <div>
-            <p class="eyebrow">03 · Calendario institucional</p>
+            <p class="eyebrow">04 · Calendario institucional</p>
             <h2>Sistemas de periodos</h2>
             <p>Se distinguen los periodos de la institución de los semestres de avance de la malla curricular.</p>
         </div>
@@ -163,7 +208,7 @@
 <section class="card institution-config-card">
     <div class="institution-config-section-head">
         <div>
-            <p class="eyebrow">04 · Organización</p>
+            <p class="eyebrow">05 · Organización</p>
             <h2>Unidades académicas</h2>
             <p>Se conservan los rótulos originales y la clasificación de cada unidad académica registrada.</p>
         </div>
@@ -207,7 +252,7 @@
 <section class="card institution-config-card">
     <div class="institution-config-section-head">
         <div>
-            <p class="eyebrow">05 · Duración de carreras</p>
+            <p class="eyebrow">06 · Duración de carreras</p>
             <h2>Semestres por carrera y versión de malla</h2>
             <p>La duración se configura en cada versión. Los registros históricos conservan su estado y no se convierten automáticamente en carreras vigentes.</p>
         </div>
