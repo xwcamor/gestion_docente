@@ -18,7 +18,14 @@ class CurriculumController extends Controller
     {
         $this->owned($assignment);
 
-        return view('curricula.index', compact('assignment'));
+        $curriculum = $assignment->curriculum;
+        $curriculum?->load([
+            'tasks.operations',
+            'weeks.task',
+            'weeks.contentItems' => fn ($query) => $query->orderBy('position')->orderBy('id'),
+        ]);
+
+        return view('curricula.index', compact('assignment', 'curriculum'));
     }
 
     public function extractGet(CourseAssignment $assignment)
