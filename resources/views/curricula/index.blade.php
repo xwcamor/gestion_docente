@@ -8,15 +8,15 @@
             / {{ $assignment->course->name }}
         </p>
         <h1>Programación curricular</h1>
-        <p class="subhead">Sube el PDF oficial de la malla para iniciar la importación.</p>
+        <p class="subhead">Sube el PDF oficial. El sistema extrae los temas y prepara los dos planes de sesión automáticamente.</p>
     </div>
     <a class="btn btn-secondary" href="{{ route('groups.show', $assignment->group) }}"><x-icon name="arrow-left" /> Volver al grupo</a>
 </div>
 
 <ol class="curriculum-stepper" aria-label="Pasos de importación">
     <li class="is-active" aria-current="step"><span class="step-number">1</span><span><strong>PDF</strong><small>Subir documento</small></span></li>
-    <li><span class="step-number">2</span><span><strong>ChatGPT</strong><small>Generar JSON</small></span></li>
-    <li><span class="step-number">3</span><span><strong>Importar</strong><small>Revisar datos</small></span></li>
+    <li><span class="step-number">2</span><span><strong>Análisis IA</strong><small>Automático</small></span></li>
+    <li><span class="step-number">3</span><span><strong>Revisar</strong><small>Confirmar malla</small></span></li>
 </ol>
 
 <section class="card curriculum-upload-card">
@@ -35,9 +35,9 @@
         @error('curriculum_pdf')
             <p class="field-error">{{ $message }}</p>
         @enderror
-        <p class="help" id="curriculum-pdf-help">Selecciona el documento oficial en formato PDF (máximo 20 MB).</p>
+        <p class="help" id="curriculum-pdf-help">Selecciona el PDF oficial (máximo 20 MB). Se analizarán también tablas y páginas escaneadas si la IA está configurada.</p>
         <div class="form-actions">
-            <button class="btn" type="submit"><x-icon name="file-up" /> Analizar PDF y continuar</button>
+            <button class="btn" type="submit"><x-icon name="file-up" /> Analizar y revisar</button>
         </div>
     </form>
 </section>
