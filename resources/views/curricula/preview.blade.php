@@ -33,7 +33,29 @@
 <h3>Conocimientos complementarios</h3><ul>@foreach($week['complementary_knowledge'] as $item)<li>{{ $item }}</li>@endforeach</ul>
 <h3>Formación virtual</h3><ul>@foreach($week['virtual_activities'] as $item)<li>{{ $item }}</li>@endforeach</ul></div>
 <div><h3>Propuesta TEC</h3><strong>{{ $week['tec_plan']['topic'] ?? '' }}</strong><p>{{ $week['tec_plan']['objective'] ?? '' }}</p><div class="small muted">Actividades: {{ count($week['tec_plan']['activities'] ?? []) }} · Ejercicios: {{ count($week['tec_plan']['exercises'] ?? []) }} · Materiales: {{ count($week['tec_plan']['materials'] ?? []) }}</div>
-<h3 class="curriculum-subheading-break">Propuesta TALL</h3><strong>{{ $week['tall_plan']['topic'] ?? '' }}</strong><p>{{ $week['tall_plan']['objective'] ?? '' }}</p><div class="small muted">Actividades: {{ count($week['tall_plan']['activities'] ?? []) }} · Ejercicios: {{ count($week['tall_plan']['exercises'] ?? []) }} · Materiales: {{ count($week['tall_plan']['materials'] ?? []) }}</div></div>
+<details class="curriculum-resource-preview">
+    <summary>Ver recursos y criterios</summary>
+    @foreach(['materials' => 'Materiales', 'tools' => 'Herramientas', 'machines' => 'Máquinas', 'equipment' => 'Equipos', 'instruments' => 'Instrumentos', 'others' => 'Otros'] as $resourceKey => $resourceLabel)
+        @if(!empty($week['tec_plan']['resources'][$resourceKey] ?? []))
+            <p><strong>{{ $resourceLabel }}:</strong> {{ implode(' · ', $week['tec_plan']['resources'][$resourceKey]) }}</p>
+        @endif
+    @endforeach
+    @if(!empty($week['tec_plan']['transversal_criteria'] ?? []))
+        <p><strong>Criterios transversales:</strong> {{ implode(' · ', $week['tec_plan']['transversal_criteria']) }}</p>
+    @endif
+</details>
+<h3 class="curriculum-subheading-break">Propuesta TALL</h3><strong>{{ $week['tall_plan']['topic'] ?? '' }}</strong><p>{{ $week['tall_plan']['objective'] ?? '' }}</p><div class="small muted">Actividades: {{ count($week['tall_plan']['activities'] ?? []) }} · Ejercicios: {{ count($week['tall_plan']['exercises'] ?? []) }} · Materiales: {{ count($week['tall_plan']['materials'] ?? []) }}</div>
+<details class="curriculum-resource-preview">
+    <summary>Ver recursos y criterios</summary>
+    @foreach(['materials' => 'Materiales', 'tools' => 'Herramientas', 'machines' => 'Máquinas', 'equipment' => 'Equipos', 'instruments' => 'Instrumentos', 'others' => 'Otros'] as $resourceKey => $resourceLabel)
+        @if(!empty($week['tall_plan']['resources'][$resourceKey] ?? []))
+            <p><strong>{{ $resourceLabel }}:</strong> {{ implode(' · ', $week['tall_plan']['resources'][$resourceKey]) }}</p>
+        @endif
+    @endforeach
+    @if(!empty($week['tall_plan']['transversal_criteria'] ?? []))
+        <p><strong>Criterios transversales:</strong> {{ implode(' · ', $week['tall_plan']['transversal_criteria']) }}</p>
+    @endif
+</details></div>
 </div>
 @if($week['notes'])<p class="muted small">Nota: {{ $week['notes'] }}</p>@endif
 </div>
@@ -57,6 +79,9 @@
 @media(max-width:600px){.curriculum-stepper li{align-items:flex-start;padding:8px}.curriculum-stepper small{display:none}}
 .curriculum-week-topic{margin:7px 0;padding:8px 10px;border-left:3px solid var(--info);border-radius:5px;background:var(--info-bg);color:var(--ink);font-size:11px;line-height:1.5}
 .curriculum-week-topic strong{color:var(--info)}
+.curriculum-resource-preview{margin-top:7px;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--surface-soft)}
+.curriculum-resource-preview summary{font-size:10px;font-weight:700;cursor:pointer}
+.curriculum-resource-preview p{margin:6px 0;font-size:10px;line-height:1.45}
 </style>
 @endpush
 @endsection
