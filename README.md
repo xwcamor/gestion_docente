@@ -133,6 +133,29 @@ Los Excel oficiales TEC/TAL todavía deben cargarse como archivos reales en la c
 
 ---
 
+## Administración de la plataforma SaaS
+
+El administrador de plataforma es distinto del administrador de una institución. El primero registra instituciones y asigna membresías; el segundo administra únicamente los datos de su institución.
+
+Después de actualizar el proyecto, ejecuta:
+
+```powershell
+php artisan migrate
+php artisan gestion:plataforma-admin correo-del-administrador@dominio.com
+```
+
+Sustituye el correo por el de una cuenta existente y activa que ya tenga perfil docente. El comando concede el permiso global `is_platform_admin`; no modifica su rol institucional ni sus datos académicos. Para retirar el permiso:
+
+```powershell
+php artisan gestion:plataforma-admin correo-del-administrador@dominio.com --revocar
+```
+
+El último administrador de plataforma no puede ser revocado. Luego cierra sesión y vuelve a entrar: en el menú de cuenta aparecerá **Administrar plataforma**.
+
+Desde ese módulo se puede crear una institución, actualizar su identidad, activarla o suspenderla y vincular cuentas existentes como docentes o administradores institucionales. Las membresías admiten fechas de inicio y fin; suspender una membresía conserva el historial y no elimina la cuenta. La plataforma impide suspender la última institución activa o dejar una institución sin administrador activo.
+
+**Límite actual:** la vinculación reutiliza cuentas con perfil docente existente. Los atributos del perfil docente (ID institucional, escuela y carrera) todavía son globales; no deben editarse desde una institución cuando esa cuenta también pertenezca a otra. La administración de plataforma ya está implementada, pero la verificación con dos tenants y las pruebas completas de aislamiento siguen pendientes. No habilites una segunda institución para operación real hasta completar esa validación.
+
 ## Configurar el tenant SENATI
 
 Después de actualizar el proyecto, entra con una cuenta administradora a **Administración → Configuración institucional**.
