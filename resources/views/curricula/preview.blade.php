@@ -1,14 +1,14 @@
 @extends('layouts.app')
 @section('title','Previsualizar malla')
 @section('content')
-<div class="page-head"><div><h1>Revisar programación curricular</h1><p class="subhead">Verifica la información de ChatGPT antes de importarla al curso.</p></div><a class="btn btn-secondary" href="{{ route('curricula.show',$assignment) }}"><x-icon name="arrow-left" /> Cancelar</a></div>
+<div class="page-head"><div><h1>Revisar programación curricular</h1><p class="subhead">Verifica los datos que el sistema extrajo del PDF antes de importarlos al curso.</p></div><a class="btn btn-secondary" href="{{ route('curricula.show',$assignment) }}"><x-icon name="arrow-left" /> Cancelar</a></div>
 <ol class="curriculum-stepper" aria-label="Pasos de importación">
     <li class="is-complete"><span class="step-number"><x-icon name="check" size="13" /></span><span><strong>PDF</strong><small>Subido</small></span></li>
-    <li class="is-complete"><span class="step-number"><x-icon name="check" size="13" /></span><span><strong>ChatGPT</strong><small>JSON recibido</small></span></li>
-    <li class="is-active" aria-current="step"><span class="step-number">3</span><span><strong>Importar</strong><small>Revisar datos</small></span></li>
+    <li class="is-complete"><span class="step-number"><x-icon name="check" size="13" /></span><span><strong>Análisis IA</strong><small>Datos procesados</small></span></li>
+    <li class="is-active" aria-current="step"><span class="step-number">3</span><span><strong>Revisar</strong><small>Confirmar datos</small></span></li>
 </ol>
 <div class="import-context-row" aria-label="Origen de la programación">
-    <span><small>Versión del prompt</small><strong>{{ $promptInfo['prompt_version'] ?? 'No indicada' }}</strong></span>
+    <span><small>Versión del analizador</small><strong>{{ $promptInfo['prompt_version'] ?? 'No indicada' }}</strong></span>
     <span><small>Generado</small><strong>{{ $promptInfo['prompt_generated_at'] ?? 'No indicado' }}</strong></span>
     <span><small>Bloques curriculares</small><strong>{{ count($payload['weeks']) }}</strong></span>
 </div>
