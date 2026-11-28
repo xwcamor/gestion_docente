@@ -183,7 +183,7 @@ class BlackboardIcsImportService
         }
 
         $start = $this->parseIcsDate($startProperty, $fallbackZone);
-        $allDay = $startProperty['parameters']['VALUE'] === 'DATE'
+        $allDay = ($startProperty['parameters']['VALUE'] ?? '') === 'DATE'
             || preg_match('/^\d{8}$/', $startProperty['value']) === 1;
 
         $endProperty = $this->first($event, 'DTEND');
@@ -429,7 +429,8 @@ class BlackboardIcsImportService
         $parameters = $property['parameters'] ?? [];
         $timezoneName = $parameters['TZID'] ?? $fallbackZone->getName();
 
-        if (str_ends_with($value, 'Z')) {
+        $isUtc = str_ends_with($value, 'Z');
+        if ($isUtc) {
             $timezoneName = 'UTC';
             $value = substr($value, 0, -1);
         }
@@ -447,7 +448,7 @@ class BlackboardIcsImportService
         foreach ($formats as $format) {
             $date = DateTimeImmutable::createFromFormat($format, $value, $timezone);
             if ($date instanceof DateTimeImmutable) {
-                return $date;
+                return $isUtc ? $date->setTimezone($fallbackZone) : $date;
             }
         }
 
