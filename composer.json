@@ -3,7 +3,12 @@
   "name": "docente/gestion-documentacion-academica",
   "type": "project",
   "description": "Sistema de gestión docente por profesor, ciclo, grupo, curso y modalidad TEC/TALL.",
-  "keywords": ["laravel", "docentes", "excel", "mysql"],
+  "keywords": [
+    "laravel",
+    "docentes",
+    "excel",
+    "mysql"
+  ],
   "license": "proprietary",
   "require": {
     "ext-iconv": "*",
@@ -34,7 +39,7 @@
       "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
       "@php artisan package:discover --ansi"
     ],
-    "test": "@php artisan test"
+    "test": "@php ./vendor/bin/phpunit --no-coverage"
   },
   "config": {
     "optimize-autoloader": true,
