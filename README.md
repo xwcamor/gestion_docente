@@ -156,6 +156,12 @@ Desde ese módulo se puede crear una institución, actualizar su identidad, acti
 
 **Límite actual:** la vinculación reutiliza cuentas con perfil docente existente. Los atributos del perfil docente (ID institucional, escuela y carrera) todavía son globales; no deben editarse desde una institución cuando esa cuenta también pertenezca a otra. La administración de plataforma ya está implementada, pero la verificación con dos tenants y las pruebas completas de aislamiento siguen pendientes. No habilites una segunda institución para operación real hasta completar esa validación.
 
+## Identidad visual por institución
+
+Cada tenant puede mantener su propio nombre de aplicación, siglas, descripción y colores principales desde **Administración → Configuración institucional → Marca de la institución**. Estos valores se guardan en `institutions.settings.branding` y sustituyen los valores globales solo para las cuentas que trabajan en ese tenant. Si una institución no configura marca propia, se conserva la apariencia global actual.
+
+La preferencia personal de color de cada usuario puede prevalecer sobre el color principal institucional. El logo personalizado y la asignación de plantillas Excel por institución todavía requieren una fase adicional.
+
 ## Configurar el tenant SENATI
 
 Después de actualizar el proyecto, entra con una cuenta administradora a **Administración → Configuración institucional**.
