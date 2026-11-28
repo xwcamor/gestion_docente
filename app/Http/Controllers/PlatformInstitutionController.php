@@ -7,6 +7,7 @@ use App\Models\InstitutionMembership;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -209,6 +210,83 @@ class PlatformInstitutionController extends Controller
         });
 
         return back()->with('success', "La cuenta {$user->email} quedó vinculada a {$institution->name}.");
+    }
+
+    public function storeAccount(Request $request, Institution $institution)
+    {
+        $request->merge([
+            'full_name' => trim((string) $request->input('full_name')),
+            'email' => mb_strtolower(trim((string) $request->input('email'))),
+            'institutional_id' => filled($request->input('institutional_id'))
+                ? mb_strtoupper(trim((string) $request->input('institutional_id')))
+                : null,
+        ]);
+
+        if ($institution->status !== 'active') {
+            throw ValidationException::withMessages([
+                'email' => 'Reactiva la institución antes de crear nuevas cuentas.',
+            ]);
+        }
+
+        $data = $request->validate([
+            'full_name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
+            'role' => ['required', Rule::in(['admin', 'teacher'])],
+            'password' => ['required', 'string', 'min:10', 'confirmed'],
+            'institutional_id' => [
+                'nullable',
+                'string',
+                'max:255',
+                Rule::unique('institution_professor_profiles', 'institutional_id')
+                    ->where(fn ($query) => $query->where('institution_id', $institution->id)),
+            ],
+            'school' => ['nullable', 'string', 'max:255'],
+            'career' => ['nullable', 'string', 'max:255'],
+        ], [
+            'email.unique' => 'Ese correo ya tiene una cuenta. Usa la opción para vincular una cuenta existente.',
+            'password.min' => 'La contraseña inicial debe tener al menos 10 caracteres.',
+            'password.confirmed' => 'Las contraseñas no coinciden.',
+            'institutional_id.unique' => 'Ese ID ya está asignado a otra persona de esta institución.',
+        ]);
+
+        $user = DB::transaction(function () use ($data, $institution): User {
+            $user = User::create([
+                'name' => $data['full_name'],
+                'email' => $data['email'],
+                'password' => Hash::make($data['password']),
+                'role' => 'profesor',
+                'is_active' => true,
+            ]);
+
+            $professor = $user->professor()->create([
+                'full_name' => $data['full_name'],
+            ]);
+
+            $user->institutionMemberships()->create([
+                'institution_id' => $institution->id,
+                'role' => $data['role'],
+                'status' => 'active',
+            ]);
+
+            // The platform administrator may be working in another tenant.
+            // Persist the target tenant explicitly instead of using its context.
+            DB::table('institution_professor_profiles')->insert([
+                'institution_id' => $institution->id,
+                'professor_id' => $professor->id,
+                'institutional_id' => $data['institutional_id'] ?? null,
+                'school' => filled($data['school'] ?? null) ? mb_strtoupper(trim($data['school'])) : null,
+                'career' => filled($data['career'] ?? null) ? mb_strtoupper(trim($data['career'])) : null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            return $user;
+        });
+
+        return back()->with(
+            'success',
+            "Se creó la cuenta {$user->email} y se asignó como ".($data['role'] === 'admin' ? 'administrador' : 'docente')." de {$institution->name}."
+        );
     }
 
     public function updateMembership(Request $request, Institution $institution, InstitutionMembership $membership)
