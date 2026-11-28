@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\User;
 use App\Models\Institution;
 use App\Models\InstitutionMembership;
+use App\Models\InstitutionProfessorProfile;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -92,17 +93,22 @@ class CrearProfesor extends Command
 
                 // Las cuentas de administración también tienen un perfil docente.
                 // Así pueden entrar al panel y administrar sus propios ciclos/grupos.
-                $user->professor()->create([
-                    'institutional_id' => $institutionalId !== '' ? $institutionalId : null,
+                $professor = $user->professor()->create([
                     'full_name' => $name,
-                    'school' => $school !== '' ? $school : null,
-                    'career' => $career !== '' ? $career : null,
                 ]);
 
                 $user->institutionMemberships()->create([
                     'institution_id' => $institutionId,
                     'role' => $role === 'admin' ? 'admin' : 'teacher',
                     'status' => 'active',
+                ]);
+
+                InstitutionProfessorProfile::query()->create([
+                    'institution_id' => $institutionId,
+                    'professor_id' => $professor->id,
+                    'institutional_id' => $institutionalId !== '' ? $institutionalId : null,
+                    'school' => $school !== '' ? $school : null,
+                    'career' => $career !== '' ? $career : null,
                 ]);
 
                 return $user;
