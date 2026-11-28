@@ -47,18 +47,38 @@ class CalendarService
                 $candidates[] = ['schedule' => $schedule, 'date' => $key, 'duration' => $duration];
             }
         }
-        usort($candidates, fn ($a, $b) => [$a['date'], $a['schedule']->start_time] <=> [$b['date'], $b['schedule']->start_time]);
-        $scheduled = []; $usedMinutes = 0; $counter = 0;
-        foreach ($candidates as $candidate) {
+
+        // One curriculum session and one lesson plan per real class date.
+        // If synchronous blocks are split by asynchronous time on the same
+        // day, combine only those synchronous minutes into a single session.
+        $blocksByDate = collect($candidates)->groupBy('date')->sortKeys();
+        $scheduled = [];
+        $usedMinutes = 0;
+        $counter = 0;
+
+        foreach ($blocksByDate as $dateKey => $blocks) {
+            $blocks = $blocks->sortBy(fn ($row) => $row['schedule']->start_time)->values();
+            $primarySchedule = $blocks->first()['schedule'];
+            $dailyDuration = (int) $blocks->sum('duration');
             $counter++;
-            $day = \Carbon\Carbon::parse($candidate['date']);
-            $sessionWeekStart = $day->copy()->startOfWeek(\Carbon\Carbon::MONDAY);
+            $day = \\Carbon\\Carbon::parse($dateKey);
+            $sessionWeekStart = $day->copy()->startOfWeek(\\Carbon\\Carbon::MONDAY);
             $weekOffsetDays = (int) $courseWeekAnchor->diffInDays($sessionWeekStart, false);
             $curriculumWeekNumber = max(1, 1 + intdiv(max(0, $weekOffsetDays), 7));
             $curriculumWeek = $curriculum?->weeks->firstWhere('week_number', $curriculumWeekNumber);
-            $scheduled[] = [...$candidate, 'number' => $counter, 'curriculum_week' => $curriculumWeek, 'curriculum_week_number' => $curriculumWeekNumber];
-            $usedMinutes += $candidate['duration'];
+
+            $scheduled[] = [
+                'schedule' => $primarySchedule,
+                'blocks' => $blocks->pluck('schedule')->values(),
+                'date' => $dateKey,
+                'duration' => $dailyDuration,
+                'number' => $counter,
+                'curriculum_week' => $curriculumWeek,
+                'curriculum_week_number' => $curriculumWeekNumber,
+            ];
+            $usedMinutes += $dailyDuration;
         }
+
         $weeklyMinutes = 0;
         foreach ($schedules as $weeklySchedule) {
             $duration = max(0, (int) ((strtotime($weeklySchedule->end_time) - strtotime($weeklySchedule->start_time)) / 60));
@@ -74,18 +94,28 @@ class CalendarService
                 ->where('course_modality_id', $modality->id)
                 ->lockForUpdate()
                 ->get()
-                ->keyBy(fn ($session) =>
-                    ($session->modality_schedule_id ?? 0).'|'.$session->session_date->toDateString()
-                );
+                ->groupBy(fn ($session) => $session->session_date->toDateString());
 
             foreach ($scheduled as $row) {
                 $key = $row['schedule']->id.'|'.$row['date'];
                 $activeKeys[$key] = true;
-                $session = $existingSessions->get($key) ?? new ClassSession([
-                    'course_modality_id' => $modality->id,
-                    'modality_schedule_id' => $row['schedule']->id,
-                    'session_date' => $row['date'],
-                ]);
+                $sessionsForDate = $existingSessions->get($row['date'], collect());
+                $session = $sessionsForDate->firstWhere('modality_schedule_id', $row['schedule']->id)
+                    ?? $sessionsForDate->first(fn ($existing) =>
+                        $existing->content_origin === 'manual'
+                        && $existing->status !== 'cancelled'
+                        && (filled($existing->topic) || filled($existing->objective) || filled($existing->activities) || filled($existing->evidence))
+                    )
+                    ?? $sessionsForDate->first(fn ($existing) => $existing->status !== 'cancelled')
+                    ?? $sessionsForDate->first();
+
+                if (!$session) {
+                    $session = new ClassSession([
+                        'course_modality_id' => $modality->id,
+                        'modality_schedule_id' => $row['schedule']->id,
+                        'session_date' => $row['date'],
+                    ]);
+                }
                 $week = $row['curriculum_week'];
                 $task = $week?->task;
                 $operations = $task?->operations ?? collect();
@@ -135,10 +165,21 @@ class CalendarService
                         foreach ($items as $item) $activityLines[] = '• '.$item->content;
                     }
                 }
+                $blockRanges = $row['blocks']
+                    ->map(fn ($schedule) => substr($schedule->start_time, 0, 5).'–'.substr($schedule->end_time, 0, 5))
+                    ->all();
+                $dailyScheduleNote = count($blockRanges) > 1
+                    ? 'Tramos síncronos del día: '.implode(' + ', $blockRanges).'. Se excluyen las horas asincrónicas.'
+                    : null;
+
                 $session->fill([
-                    'session_number' => $row['number'], 'duration_minutes' => $row['duration'],
-                    'status' => 'scheduled', 'system_note' => null,
-                    'curriculum_week_id' => $week?->id, 'curriculum_week_number' => $row['curriculum_week_number'],
+                    'modality_schedule_id' => $row['schedule']->id,
+                    'session_number' => $row['number'],
+                    'duration_minutes' => $row['duration'],
+                    'status' => 'scheduled',
+                    'system_note' => $dailyScheduleNote,
+                    'curriculum_week_id' => $week?->id,
+                    'curriculum_week_number' => $row['curriculum_week_number'],
                 ]);
                 $hasManualContent = $session->exists && $session->content_origin === 'manual'
                     && (filled($session->topic) || filled($session->objective) || filled($session->activities) || filled($session->evidence));
