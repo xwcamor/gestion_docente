@@ -215,56 +215,56 @@ class PlatformInstitutionController extends Controller
     public function storeAccount(Request $request, Institution $institution)
     {
         $request->merge([
-            'full_name' => trim((string) $request->input('full_name')),
-            'email' => mb_strtolower(trim((string) $request->input('email'))),
-            'institutional_id' => filled($request->input('institutional_id'))
-                ? mb_strtoupper(trim((string) $request->input('institutional_id')))
+            'new_full_name' => trim((string) $request->input('new_full_name')),
+            'new_email' => mb_strtolower(trim((string) $request->input('new_email'))),
+            'new_institutional_id' => filled($request->input('new_institutional_id'))
+                ? mb_strtoupper(trim((string) $request->input('new_institutional_id')))
                 : null,
         ]);
 
         if ($institution->status !== 'active') {
             throw ValidationException::withMessages([
-                'email' => 'Reactiva la institución antes de crear nuevas cuentas.',
+                'new_email' => 'Reactiva la institución antes de crear nuevas cuentas.',
             ]);
         }
 
         $data = $request->validate([
-            'full_name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
-            'role' => ['required', Rule::in(['admin', 'teacher'])],
-            'password' => ['required', 'string', 'min:10', 'confirmed'],
-            'institutional_id' => [
+            'new_full_name' => ['required', 'string', 'max:255'],
+            'new_email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
+            'new_role' => ['required', Rule::in(['admin', 'teacher'])],
+            'new_password' => ['required', 'string', 'min:10', 'confirmed'],
+            'new_institutional_id' => [
                 'nullable',
                 'string',
                 'max:255',
                 Rule::unique('institution_professor_profiles', 'institutional_id')
                     ->where(fn ($query) => $query->where('institution_id', $institution->id)),
             ],
-            'school' => ['nullable', 'string', 'max:255'],
-            'career' => ['nullable', 'string', 'max:255'],
+            'new_school' => ['nullable', 'string', 'max:255'],
+            'new_career' => ['nullable', 'string', 'max:255'],
         ], [
-            'email.unique' => 'Ese correo ya tiene una cuenta. Usa la opción para vincular una cuenta existente.',
-            'password.min' => 'La contraseña inicial debe tener al menos 10 caracteres.',
-            'password.confirmed' => 'Las contraseñas no coinciden.',
-            'institutional_id.unique' => 'Ese ID ya está asignado a otra persona de esta institución.',
+            'new_email.unique' => 'Ese correo ya tiene una cuenta. Usa la opción para vincular una cuenta existente.',
+            'new_password.min' => 'La contraseña inicial debe tener al menos 10 caracteres.',
+            'new_password.confirmed' => 'Las contraseñas no coinciden.',
+            'new_institutional_id.unique' => 'Ese ID ya está asignado a otra persona de esta institución.',
         ]);
 
         $user = DB::transaction(function () use ($data, $institution): User {
             $user = User::create([
-                'name' => $data['full_name'],
-                'email' => $data['email'],
-                'password' => Hash::make($data['password']),
+                'name' => $data['new_full_name'],
+                'email' => $data['new_email'],
+                'password' => Hash::make($data['new_password']),
                 'role' => 'profesor',
                 'is_active' => true,
             ]);
 
             $professor = $user->professor()->create([
-                'full_name' => $data['full_name'],
+                'full_name' => $data['new_full_name'],
             ]);
 
             $user->institutionMemberships()->create([
                 'institution_id' => $institution->id,
-                'role' => $data['role'],
+                'role' => $data['new_role'],
                 'status' => 'active',
             ]);
 
@@ -273,9 +273,9 @@ class PlatformInstitutionController extends Controller
             DB::table('institution_professor_profiles')->insert([
                 'institution_id' => $institution->id,
                 'professor_id' => $professor->id,
-                'institutional_id' => $data['institutional_id'] ?? null,
-                'school' => filled($data['school'] ?? null) ? mb_strtoupper(trim($data['school'])) : null,
-                'career' => filled($data['career'] ?? null) ? mb_strtoupper(trim($data['career'])) : null,
+                'institutional_id' => $data['new_institutional_id'] ?? null,
+                'school' => filled($data['new_school'] ?? null) ? mb_strtoupper(trim($data['new_school'])) : null,
+                'career' => filled($data['new_career'] ?? null) ? mb_strtoupper(trim($data['new_career'])) : null,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
@@ -285,7 +285,7 @@ class PlatformInstitutionController extends Controller
 
         return back()->with(
             'success',
-            "Se creó la cuenta {$user->email} y se asignó como ".($data['role'] === 'admin' ? 'administrador' : 'docente')." de {$institution->name}."
+            "Se creó la cuenta {$user->email} y se asignó como ".($data['new_role'] === 'admin' ? 'administrador' : 'docente')." de {$institution->name}."
         );
     }
 
