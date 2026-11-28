@@ -208,6 +208,8 @@ La validación de ID institucional evita duplicados dentro de la misma instituci
 
 - [x] Pantalla administrativa de alta/edición/suspensión de instituciones.
 - [x] Vincular cuentas existentes con rol, estado y vigencia por institución.
+- [x] Crear cuentas nuevas directamente en el tenant, con perfil docente, rol y contraseña inicial.
+- [ ] Implementar invitaciones por correo y flujo de activación/cambio obligatorio de contraseña.
 - [x] Separar ID institucional, escuela y carrera por institución conservando la identidad docente global.
 - [ ] Crear invitaciones y cuentas docentes nuevas desde la administración de plataforma, sin tener que crear primero un perfil.
 - [ ] Separar la información restante del perfil laboral (por ejemplo, datos de contrato y dedicación) si se configura por institución.
