@@ -126,6 +126,18 @@ class InstitutionTenantScopeTest extends TestCase
 
         $this->assertSame([$secondCycleId], $visibleIds);
         $this->assertNotContains($firstCycleId, $visibleIds);
+
+        $forgedCycle = Cycle::query()->create([
+            'institution_id' => $first->id,
+            'academic_year' => '2026',
+            'cycle_code' => '202630',
+        ]);
+
+        $this->assertSame(
+            (int) $second->id,
+            (int) $forgedCycle->institution_id,
+            'El tenant de creación debe provenir de la membresía activa, no del formulario.'
+        );
     }
 
     public function test_user_with_multiple_memberships_must_select_one_before_querying_tenant_data(): void
