@@ -142,13 +142,27 @@ class InstitutionalExcelService
             }
 
             foreach ($week->contentItems->where('approved', true) as $item) {
+                $targetModality = $item->metadata['target_modality'] ?? null;
+                if ($targetModality && !in_array($targetModality, ['BOTH', $modality->modality], true)) {
+                    continue;
+                }
+
+                // Resources and transversal criteria belong in the lesson-plan
+                // side panel, not in the weekly content progress register.
+                if (str_ends_with($item->category, '_RESOURCE') || str_ends_with($item->category, '_CRITERIA')) {
+                    continue;
+                }
+
                 $label = match ($item->category) {
-                    'TECHNOLOGICAL' => 'Conocimiento',
+                    'TECHNOLOGICAL' => 'Conocimiento tecnológico',
                     'COMPLEMENTARY' => 'Conocimiento complementario',
-                    'VIRTUAL' => 'Actividad virtual',
-                    'EXERCISE' => 'Actividad',
-                    'MATERIAL' => 'Material',
-                    'EVIDENCE' => 'Evidencia',
+                    'VIRTUAL' => 'Formación virtual',
+                    'EXERCISE', 'TEC_EXERCISE', 'TALL_EXERCISE' => 'Actividad / ejercicio',
+                    'MATERIAL', 'TEC_MATERIAL', 'TALL_MATERIAL' => 'Material',
+                    'EVIDENCE', 'TEC_EVIDENCE', 'TALL_EVIDENCE' => 'Evidencia',
+                    'TEC_TOPIC', 'TALL_TOPIC' => 'Tema propuesto',
+                    'TEC_OBJECTIVE', 'TALL_OBJECTIVE' => 'Objetivo',
+                    'TEC_ACTIVITY', 'TALL_ACTIVITY' => 'Actividad',
                     default => 'Contenido',
                 };
 
@@ -341,6 +355,7 @@ class InstitutionalExcelService
         $task = $week?->task;
         $date = $session?->session_date;
         $isTall = $modality->modality === 'TALL';
+        $planPrefix = $isTall ? 'TALL' : 'TEC';
         $title = $isTall ? 'PLAN DE SESIÓN - PRÁCTICA DE TALLER' : 'PLAN DE SESIÓN - CONOCIMIENTOS TECNOLÓGICOS';
 
         // Match the identification used in the institutional session-plan PDF.
@@ -405,13 +420,59 @@ class InstitutionalExcelService
             $operationLines[] = '• '.trim(($operation->operation_code ? $operation->operation_code.': ' : '').$operation->description);
         }
 
+        $planItems = ($week?->contentItems ?? collect())
+            ->filter(fn ($item) =>
+                $item->approved
+                && ($item->metadata['target_modality'] ?? null) === $planPrefix
+            );
+
+        $resourceDefinitions = [
+            'MATERIALS' => '1) MATERIALES',
+            'TOOLS' => '2) HERRAMIENTAS',
+            'MACHINES' => '3) MÁQUINAS',
+            'EQUIPMENT' => '4) EQUIPOS',
+            'INSTRUMENTS' => '5) INSTRUMENTOS',
+            'OTHERS' => '6) OTROS',
+        ];
+        $resourceSections = [];
+
+        foreach ($resourceDefinitions as $resourceType => $resourceTitle) {
+            $resources = $planItems
+                ->where('category', $planPrefix.'_RESOURCE')
+                ->filter(fn ($item) => strtoupper((string) ($item->metadata['resource_type'] ?? '')) === $resourceType)
+                ->pluck('content')
+                ->all();
+
+            if ($resourceType === 'MATERIALS') {
+                $resources = array_merge(
+                    $planItems->where('category', $planPrefix.'_MATERIAL')->pluck('content')->all(),
+                    $resources
+                );
+            }
+
+            $resources = array_values(array_unique(array_filter(array_map('trim', $resources))));
+            $resourceSections[] = $resourceTitle."\n".(
+                $resources
+                    ? '• '.implode("\n• ", $resources)
+                    : 'Por completar por el instructor.'
+            );
+        }
+
+        $transversalCriteria = $planItems
+            ->where('category', $planPrefix.'_CRITERIA')
+            ->pluck('content')
+            ->map(fn ($content) => trim((string) $content))
+            ->filter()
+            ->values()
+            ->all();
+
         $sessionActivities = trim((string) ($session?->activities ?? ''));
         $sessionEvidence = trim((string) ($session?->evidence ?? ''));
 
         $sheet->mergeCells('A12:B14'); $sheet->mergeCells('C12:J14'); $sheet->mergeCells('K12:N20');
         $sheet->setCellValue('A12', 20);
         $sheet->setCellValue('C12', $motivation."\n".($session?->topic ?: ($week?->source_topic ?: $taskTitle))."\n".implode("\n", array_slice($topics, 0, 6)));
-        $sheet->setCellValue('K12', "1) MATERIALES\nSegún las actividades y contenidos de la semana.\n\n2) HERRAMIENTAS\nSegún la modalidad y el entorno de aprendizaje.\n\n3) MÁQUINAS Y EQUIPOS\nRecursos disponibles en el aula o taller.\n\n4) INSTRUMENTOS\nLista de cotejo, evidencias y retroalimentación.");
+        $sheet->setCellValue('K12', implode("\n\n", $resourceSections));
 
         $teacherMinutes = $isTall ? 60 : 90;
         $studentMinutes = $isTall ? 120 : 90;
@@ -443,7 +504,10 @@ class InstitutionalExcelService
         $sheet->setCellValue('C'.$evaluationRow, "4) EVALUACIÓN Y REFORZAMIENTO\n".$sessionEvidence);
 
         $sheet->mergeCells('K21:N22');
-        $sheet->setCellValue('K21', "CRITERIOS TRANSVERSALES\nSeguridad, orden, participación y uso responsable de recursos según las actividades programadas.");
+        $criteriaText = $transversalCriteria
+            ? '• '.implode("\n• ", $transversalCriteria)
+            : 'Por completar por el instructor.';
+        $sheet->setCellValue('K21', "CRITERIOS TRANSVERSALES\n".$criteriaText);
         $sheet->mergeCells('A23:N23');
         $sheet->setCellValue('A23', 'FORMATO EDITABLE EN EXCEL | REVISIÓN Y FIRMA SEGÚN PROCEDIMIENTO INSTITUCIONAL');
 
