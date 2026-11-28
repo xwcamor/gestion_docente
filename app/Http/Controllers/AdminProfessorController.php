@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Models\InstitutionProfessorProfile;
 use App\Models\InstitutionMembership;
 use App\Models\GeneratedDocument;
 use App\Models\ImportBatch;
@@ -24,20 +25,23 @@ class AdminProfessorController extends Controller
             ->whereHas('institutionMemberships', fn ($membership) => $membership
                 ->where('institution_id', $institutionId))
             ->with([
-                'professor' => fn ($profile) => $profile->withCount(['cycles', 'groups']),
+                'professor' => fn ($profile) => $profile->withCount(['cycles', 'groups'])->with('institutionProfile'),
                 'institutionMemberships' => fn ($membership) => $membership
                     ->where('institution_id', $institutionId),
             ]);
 
         if ($request->filled('q')) {
             $term = trim($request->string('q')->toString());
-            $query->where(function ($builder) use ($term) {
+            $query->where(function ($builder) use ($term, $institutionId) {
                 $builder->where('name', 'like', "%{$term}%")
                     ->orWhere('email', 'like', "%{$term}%")
-                    ->orWhereHas('professor', function ($profile) use ($term) {
-                        $profile->where('institutional_id', 'like', "%{$term}%")
-                            ->orWhere('school', 'like', "%{$term}%")
-                            ->orWhere('career', 'like', "%{$term}%");
+                    ->orWhereHas('professor.institutionProfile', function ($profile) use ($term, $institutionId) {
+                        $profile->where('institution_id', $institutionId)
+                            ->where(function ($details) use ($term) {
+                                $details->where('institutional_id', 'like', "%{$term}%")
+                                    ->orWhere('school', 'like', "%{$term}%")
+                                    ->orWhere('career', 'like', "%{$term}%");
+                            });
                     });
             });
         }
@@ -101,11 +105,19 @@ class AdminProfessorController extends Controller
                 : null,
         ]);
 
+        $institutionId = (int) app(CurrentInstitution::class)->get()->getKey();
+
         $data = $request->validate([
             'full_name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:10', 'confirmed'],
-            'institutional_id' => ['nullable', 'string', 'max:80', Rule::unique('professors', 'institutional_id')],
+            'institutional_id' => [
+                'nullable',
+                'string',
+                'max:80',
+                Rule::unique('institution_professor_profiles', 'institutional_id')
+                    ->where(fn ($query) => $query->where('institution_id', $institutionId)),
+            ],
             'school' => ['nullable', 'string', 'max:255'],
             'career' => ['nullable', 'string', 'max:255'],
         ], [
@@ -114,8 +126,6 @@ class AdminProfessorController extends Controller
             'password.confirmed' => 'Las contraseñas no coinciden.',
             'institutional_id.unique' => 'Ese ID institucional ya está registrado en otro perfil.',
         ]);
-
-        $institutionId = (int) app(CurrentInstitution::class)->get()->getKey();
 
         $user = DB::transaction(function () use ($data, $institutionId) {
             $user = User::create([
@@ -126,11 +136,8 @@ class AdminProfessorController extends Controller
                 'is_active' => true,
             ]);
 
-            $user->professor()->create([
-                'institutional_id' => $data['institutional_id'] ?? null,
+            $professor = $user->professor()->create([
                 'full_name' => $data['full_name'],
-                'school' => $data['school'] ?? null,
-                'career' => $data['career'] ?? null,
             ]);
 
             $user->institutionMemberships()->create([
@@ -139,7 +146,14 @@ class AdminProfessorController extends Controller
                 'status' => 'active',
             ]);
 
-            return $user->load('professor');
+            $professor->institutionProfile()->create([
+                'institution_id' => $institutionId,
+                'institutional_id' => $data['institutional_id'] ?? null,
+                'school' => $data['school'] ?? null,
+                'career' => $data['career'] ?? null,
+            ]);
+
+            return $user->load('professor.institutionProfile');
         });
 
         $audit->record('cuentas', 'created', 'Se creó la cuenta docente '.$user->name, $user, null, [
@@ -159,13 +173,13 @@ class AdminProfessorController extends Controller
         abort_unless(in_array($user->role, ['profesor', 'admin'], true), 404);
 
         $institutionId = (int) app(CurrentInstitution::class)->get()->getKey();
-        abort_if(
-            $user->institutionMemberships()->where('institution_id', '<>', $institutionId)->exists(),
-            403,
-            'Esta cuenta pertenece a más de una institución. La edición de identidad compartida debe gestionarse desde el perfil global.'
-        );
-        $user->loadMissing('professor');
+        $hasOtherMemberships = $user->institutionMemberships()
+            ->where('institution_id', '<>', $institutionId)
+            ->exists();
+
+        $user->loadMissing('professor.institutionProfile');
         $profile = $user->professor;
+        $institutionProfile = $profile?->institutionProfile;
 
         $request->merge([
             'full_name' => trim((string) $request->input('full_name')),
@@ -180,7 +194,9 @@ class AdminProfessorController extends Controller
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'institutional_id' => [
                 'nullable', 'string', 'max:80',
-                Rule::unique('professors', 'institutional_id')->ignore($profile?->id),
+                Rule::unique('institution_professor_profiles', 'institutional_id')
+                    ->where(fn ($query) => $query->where('institution_id', $institutionId))
+                    ->ignore($institutionProfile?->id),
             ],
             'school' => ['nullable', 'string', 'max:255'],
             'career' => ['nullable', 'string', 'max:255'],
@@ -191,6 +207,20 @@ class AdminProfessorController extends Controller
             'password.min' => 'La nueva contraseña debe tener al menos 10 caracteres.',
             'password.confirmed' => 'Las contraseñas no coinciden.',
         ]);
+
+        if ($hasOtherMemberships) {
+            $validator->after(function ($validator) use ($request, $user): void {
+                if ($request->input('full_name') !== $user->name) {
+                    $validator->errors()->add('full_name', 'El nombre de una cuenta compartida se administra desde el perfil personal.');
+                }
+                if (mb_strtolower((string) $request->input('email')) !== mb_strtolower($user->email)) {
+                    $validator->errors()->add('email', 'El correo de una cuenta compartida se administra desde el perfil personal.');
+                }
+                if (filled($request->input('password'))) {
+                    $validator->errors()->add('password', 'No puedes restablecer desde esta institución la contraseña de una cuenta compartida.');
+                }
+            });
+        }
 
         $returnParams = $this->returnParams($request);
         if ($validator->fails()) {
@@ -207,33 +237,35 @@ class AdminProfessorController extends Controller
         $before = [
             'name' => $user->name,
             'email' => $user->email,
-            'institutional_id' => $profile?->institutional_id,
-            'school' => $profile?->school,
-            'career' => $profile?->career,
+            'institutional_id' => $institutionProfile?->institutional_id,
+            'school' => $institutionProfile?->school,
+            'career' => $institutionProfile?->career,
         ];
 
-        DB::transaction(function () use ($user, $data, $profile) {
-            $userChanges = ['name' => $data['full_name'], 'email' => $data['email']];
-            if (filled($data['password'] ?? null)) {
-                $userChanges['password'] = Hash::make($data['password']);
+        DB::transaction(function () use ($user, $data, $profile, $institutionId, $hasOtherMemberships) {
+            if (!$hasOtherMemberships) {
+                $userChanges = ['name' => $data['full_name'], 'email' => $data['email']];
+                if (filled($data['password'] ?? null)) {
+                    $userChanges['password'] = Hash::make($data['password']);
+                }
+                $user->update($userChanges);
             }
-            $user->update($userChanges);
 
-            $profileData = [
-                'full_name' => $data['full_name'],
+            if (!$profile) {
+                $profile = $user->professor()->create(['full_name' => $data['full_name']]);
+            } elseif (!$hasOtherMemberships) {
+                $profile->update(['full_name' => $data['full_name']]);
+            }
+
+            $profile->institutionProfile()->updateOrCreate([], [
+                'institution_id' => $institutionId,
                 'institutional_id' => $data['institutional_id'] ?? null,
                 'school' => $data['school'] ?? null,
                 'career' => $data['career'] ?? null,
-            ];
-
-            if ($profile) {
-                $profile->update($profileData);
-            } else {
-                $user->professor()->create($profileData);
-            }
+            ]);
         });
 
-        $user->refresh()->load('professor');
+        $user->refresh()->load('professor.institutionProfile');
         $audit->record(
             'cuentas',
             filled($data['password'] ?? null) ? 'updated_and_password_reset' : 'updated',
