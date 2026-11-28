@@ -11,6 +11,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'professor' => App\Http\Middleware\EnsureProfessorProfile::class,
             'admin' => App\Http\Middleware\EnsureAdministrator::class,
+            'platform-admin' => App\Http\Middleware\EnsurePlatformAdministrator::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
