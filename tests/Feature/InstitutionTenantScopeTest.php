@@ -120,7 +120,7 @@ class InstitutionTenantScopeTest extends TestCase
         ]);
 
         $this->actingAs($user);
-        $this->withSession(['current_institution_id' => $second->id]);
+        $this->app['session.store']->put('current_institution_id', $second->id);
 
         $visibleIds = Cycle::query()->orderBy('id')->pluck('id')->all();
 
