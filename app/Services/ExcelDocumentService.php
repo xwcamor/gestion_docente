@@ -114,8 +114,9 @@ class ExcelDocumentService
             'evaluacion' => $institutional->evaluationRegister($modality),
         };
         $rowCount = match ($type) {
-            'plan' => $modality->sessions()->count(),
-            'registro', 'evaluacion' => $modality->enrollments()->count(),
+            'plan' => $modality->sessions()->whereNotIn('status', ['holiday', 'cancelled'])->count(),
+            'registro' => $modality->assignment->curriculum?->weeks()->count() ?? 0,
+            'evaluacion' => $modality->enrollments()->count(),
         };
 
         $document = $this->storeWorkbook($spreadsheet, [
