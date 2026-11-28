@@ -57,8 +57,8 @@ class CalendarService
 
         foreach ($this->aggregateDailyBlocks($candidates) as $dailyBlock) {
             $counter++;
-            $day = \\Carbon\\Carbon::parse($dailyBlock['date']);
-            $sessionWeekStart = $day->copy()->startOfWeek(\\Carbon\\Carbon::MONDAY);
+            $day = \Carbon\Carbon::parse($dailyBlock['date']);
+            $sessionWeekStart = $day->copy()->startOfWeek(\Carbon\Carbon::MONDAY);
             $weekOffsetDays = (int) $courseWeekAnchor->diffInDays($sessionWeekStart, false);
             $curriculumWeekNumber = max(1, 1 + intdiv(max(0, $weekOffsetDays), 7));
             $curriculumWeek = $curriculum?->weeks->firstWhere('week_number', $curriculumWeekNumber);
