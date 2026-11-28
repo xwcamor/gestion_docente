@@ -166,6 +166,27 @@ También se agregó:
 
 La selección de institución y el aislamiento por modelos están implementados, pero todavía requieren pruebas funcionales en Laragon. No se debe habilitar una segunda institución para operación real hasta terminar la administración de tenants/membresías y comprobar accesos cruzados.
 
+## Fase 5: administración inicial de plataforma y membresías
+
+Se incorporó una administración de plataforma separada del rol administrador de cada institución.
+
+- La migración `2026_11_28_000001_add_platform_admin_flag_to_users.php` añade `users.is_platform_admin`, falso por defecto. No eleva automáticamente a los administradores institucionales existentes.
+- El comando `php artisan gestion:plataforma-admin correo@dominio.com` concede el permiso global a una cuenta existente; `--revocar` lo retira. El comando no permite retirar al último administrador de plataforma.
+- El middleware `platform-admin` protege las rutas bajo `/plataforma`. No depende de `User.role`, de una membresía tenant ni del contexto institucional seleccionado.
+- **Administrar plataforma** permite registrar instituciones, editar identidad y zona horaria, activar/suspender acceso y revisar membresías.
+- Una institución no se elimina desde la interfaz. La suspensión conserva sus datos; no se permite suspender la última institución activa.
+- Se pueden vincular cuentas activas existentes que ya tienen perfil docente. Cada membresía tiene rol institucional (docente o administrador), estado y vigencia. La cuenta global no se modifica.
+- No se permite retirar o suspender al último administrador activo de una institución.
+- Se añadieron pruebas de acceso para usuarios regulares, administradores de plataforma inactivos y verificación del permiso explícito.
+
+Para habilitar el primer administrador, después de ejecutar `php artisan migrate`, usa el correo de una cuenta existente:
+
+```powershell
+php artisan gestion:plataforma-admin correo-del-administrador@dominio.com
+```
+
+La asignación de membresías reutiliza el perfil docente global que existe hoy. Por eso, si una misma persona pertenece a más de una institución, su ID institucional, escuela y carrera aún no pueden mantenerse de forma independiente por tenant. La solución de perfiles académicos institucionales separados queda pendiente.
+
 ### Lo que todavía falta para SaaS completo
 
 - Pantalla administrativa de alta/edición/suspensión de instituciones.
