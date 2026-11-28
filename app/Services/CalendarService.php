@@ -174,7 +174,6 @@ class CalendarService
             'declared_weekly_hours' => $modality->total_hours !== null ? (float) $modality->total_hours : null,
             'weekly_hours_difference' => $weeklyDifference,
             'curriculum_weeks_mapped' => $curriculum ? $curriculum->weeks->count() : 0,
-            'excluded_dates' => $excludedDates,
         ];
     }
 }
