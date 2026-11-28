@@ -180,7 +180,7 @@
             <div class="form-row">
                 <div>
                     <label for="institutional_id">ID institucional</label>
-                    <input class="field" id="institutional_id" name="institutional_id" value="{{ old('institutional_id') }}" maxlength="80" placeholder="Código docente">
+                    <input class="field" id="institutional_id" name="institutional_id" value="{{ old('institutional_id') }}" maxlength="255" placeholder="Código docente">
                     @error('institutional_id')<p class="help account-field-error">{{ $message }}</p>@enderror
                 </div>
                 <div>
@@ -216,7 +216,7 @@
                 <div><label for="edit_email">Correo electrónico</label><input class="field" id="edit_email" type="email" name="email" value="{{ old('email') }}" required maxlength="255"></div>
             </div>
             <div class="form-row">
-                <div><label for="edit_institutional_id">ID institucional</label><input class="field" id="edit_institutional_id" name="institutional_id" value="{{ old('institutional_id') }}" maxlength="80"></div>
+                <div><label for="edit_institutional_id">ID institucional</label><input class="field" id="edit_institutional_id" name="institutional_id" value="{{ old('institutional_id') }}" maxlength="255"></div>
                 <div><label for="edit_school">Escuela</label><input class="field" id="edit_school" name="school" value="{{ old('school') }}" maxlength="255"></div>
             </div>
             <label for="edit_career">Carrera</label>
