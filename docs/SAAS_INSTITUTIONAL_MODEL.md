@@ -187,6 +187,8 @@ php artisan gestion:plataforma-admin correo-del-administrador@dominio.com
 
 La asignación de membresías reutiliza el perfil docente global que existe hoy. Por eso, si una misma persona pertenece a más de una institución, su ID institucional, escuela y carrera aún no pueden mantenerse de forma independiente por tenant. La solución de perfiles académicos institucionales separados queda pendiente.
 
+Las pruebas `InstitutionTenantScopeTest` verifican tres comportamientos de la capa raíz: una cuenta con membresías múltiples solo consulta ciclos de la institución seleccionada, una cuenta con más de una membresía no consulta datos sin seleccionar un tenant y el `institution_id` de un ciclo nuevo se toma del contexto autenticado aunque el formulario intente enviar otro valor. Estas pruebas son una primera barrera; no reemplazan las pruebas integrales de todas las relaciones y controladores.
+
 ### Lo que todavía falta para SaaS completo
 
 - Pantalla administrativa de alta/edición/suspensión de instituciones.
@@ -210,5 +212,6 @@ La asignación de membresías reutiliza el perfil docente global que existe hoy.
 - [ ] Implementar administración de instituciones y asignación de membresías a otras cuentas.
 - [ ] Verificar en Laragon los datos actuales y las acciones principales del sistema.
 - [ ] Crear dos tenants de prueba y demostrar que usuarios de uno no pueden consultar ni modificar los registros del otro.
-- [ ] Automatizar pruebas de autorización y aislamiento SaaS.
+- [x] Añadir pruebas de alcance de ciclos por institución seleccionada, bloqueo sin contexto y protección del tenant al crear un registro raíz.
+- [ ] Completar pruebas automatizadas de autorización de todos los módulos y relaciones hijas con dos tenants.
 
