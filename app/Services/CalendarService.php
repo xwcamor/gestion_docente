@@ -136,7 +136,7 @@ class CalendarService
                     $activityLines[] = 'OPERACIONES:';
                     foreach ($operations as $operation) $activityLines[] = $operation->operation_code.' - '.$operation->description;
                 }
-                foreach (['TECHNOLOGICAL'=>'CONOCIMIENTOS TECNOLÓGICOS','COMPLEMENTARY'=>'CONOCIMIENTOS COMPLEMENTARIOS','VIRTUAL'=>'FORMACIÓN VIRTUAL'] as $category => $label) {
+                foreach (['TECHNOLOGICAL'=>'CONOCIMIENTOS TECNOLÓGICOS','COMPLEMENTARY'=>'CONOCIMIENTOS COMPLEMENTARIOS'] as $category => $label) {
                     $items = $sourceItems->where('category', $category);
                     if ($items->isNotEmpty()) {
                         $activityLines[] = $label.':';
