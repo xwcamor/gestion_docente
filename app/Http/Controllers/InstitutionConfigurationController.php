@@ -47,6 +47,10 @@ class InstitutionConfigurationController extends Controller
 
         $durationOptions = data_get($institution->settings, 'career_duration_options_semesters', []);
         $semesterWeeks = data_get($institution->settings, 'semester_duration_weeks');
+        $branding = array_merge(
+            SystemSetting::branding(),
+            data_get($institution->settings, 'branding', [])
+        );
 
         return view('admin.institutions.configuration', compact(
             'institution',
@@ -75,6 +79,35 @@ class InstitutionConfigurationController extends Controller
         ]);
 
         return back()->with('success', 'Los datos institucionales fueron actualizados.');
+    }
+
+    public function updateBranding(Request $request)
+    {
+        $institution = $this->institution();
+
+        $data = $request->validate([
+            'brand_name' => ['required', 'string', 'max:100'],
+            'brand_short_name' => ['required', 'string', 'max:20'],
+            'brand_subtitle' => ['nullable', 'string', 'max:80'],
+            'brand_primary_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'brand_primary_hover' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+        ], [
+            'brand_primary_color.regex' => 'Ingresa un color hexadecimal válido de seis caracteres.',
+            'brand_primary_hover.regex' => 'Ingresa un color hexadecimal válido de seis caracteres.',
+        ]);
+
+        $settings = $institution->settings ?? [];
+        $settings['branding'] = [
+            'name' => trim($data['brand_name']),
+            'short_name' => mb_strtoupper(trim($data['brand_short_name'])),
+            'subtitle' => trim((string) ($data['brand_subtitle'] ?? '')),
+            'primary_color' => strtoupper($data['brand_primary_color']),
+            'primary_hover' => strtoupper($data['brand_primary_hover']),
+        ];
+
+        $institution->update(['settings' => $settings]);
+
+        return back()->with('success', 'La identidad visual se guardó para '.$institution->name.'.');
     }
 
     public function updateAcademicRules(Request $request)
