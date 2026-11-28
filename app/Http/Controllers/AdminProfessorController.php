@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
-use App\Models\InstitutionProfessorProfile;
 use App\Models\InstitutionMembership;
 use App\Models\GeneratedDocument;
 use App\Models\ImportBatch;
@@ -189,15 +188,17 @@ class AdminProfessorController extends Controller
                 : null,
         ]);
 
+        $institutionalIdRule = Rule::unique('institution_professor_profiles', 'institutional_id')
+            ->where(fn ($query) => $query->where('institution_id', $institutionId));
+
+        if ($institutionProfile) {
+            $institutionalIdRule->ignore($institutionProfile->id);
+        }
+
         $validator = Validator::make($request->all(), [
             'full_name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            'institutional_id' => [
-                'nullable', 'string', 'max:80',
-                Rule::unique('institution_professor_profiles', 'institutional_id')
-                    ->where(fn ($query) => $query->where('institution_id', $institutionId))
-                    ->ignore($institutionProfile?->id),
-            ],
+            'institutional_id' => ['nullable', 'string', 'max:80', $institutionalIdRule],
             'school' => ['nullable', 'string', 'max:255'],
             'career' => ['nullable', 'string', 'max:255'],
             'password' => ['nullable', 'string', 'min:10', 'confirmed'],
