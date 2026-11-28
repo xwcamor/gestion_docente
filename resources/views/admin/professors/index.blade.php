@@ -97,8 +97,8 @@
                         data-institutional-id="{{ $profile?->institutional_id }}"
                         data-school="{{ $profile?->school }}"
                         data-career="{{ $profile?->career }}"
-                        @disabled($sharedIdentity)
-                        title="{{ $sharedIdentity ? 'La cuenta también pertenece a otra institución; no se puede editar su identidad compartida aquí.' : 'Editar cuenta' }}">
+                        data-shared-identity="{{ $sharedIdentity ? '1' : '0' }}"
+                        title="Editar perfil de esta institución">
                         <x-icon name="pencil" size="14" /> Editar
                     </button>
                     <form method="POST" action="{{ route('admin.professors.status', $account) }}"
@@ -200,7 +200,7 @@
 
 <dialog class="ui-dialog sheet-dialog" id="account-edit-dialog" aria-labelledby="account-edit-title" @if(request('dialog') === 'edit-account' && $errors->any()) data-auto-open @endif>
     <div class="dialog-head">
-        <div><p class="eyebrow">Administración</p><h2 id="account-edit-title">Editar cuenta</h2><p>Actualiza datos personales o restablece la contraseña de acceso.</p></div>
+        <div><p class="eyebrow">Administración</p><h2 id="account-edit-title">Editar ficha docente</h2><p>Actualiza la información académica de esta institución.</p></div>
         <button class="dialog-close" type="button" data-modal-close aria-label="Cerrar"><x-icon name="x" /></button>
     </div>
     <form method="POST" action="#" id="account-edit-form" data-loading-form="1">
@@ -210,6 +210,7 @@
             <input type="hidden" name="return_{{ $filter === 'q' ? 'q' : $filter }}" value="{{ request($filter) }}">
         @endforeach
         <div class="dialog-body">
+            <p class="help" id="edit-shared-identity-note" hidden>Esta cuenta también pertenece a otra institución. El nombre, correo y contraseña son compartidos y solo se pueden modificar desde el perfil personal.</p>
             <div class="form-row">
                 <div><label for="edit_full_name">Nombre completo</label><input class="field" id="edit_full_name" name="full_name" value="{{ old('full_name') }}" required maxlength="255"></div>
                 <div><label for="edit_email">Correo electrónico</label><input class="field" id="edit_email" type="email" name="email" value="{{ old('email') }}" required maxlength="255"></div>
@@ -333,8 +334,10 @@
         password: document.getElementById('edit_password'),
         password_confirmation: document.getElementById('edit_password_confirmation'),
     };
+    const sharedIdentityNote = document.getElementById('edit-shared-identity-note');
 
     const populate = button => {
+        const sharedIdentity = button.dataset.sharedIdentity === '1';
         form.action = button.dataset.updateUrl;
         fields.full_name.value = button.dataset.fullName || '';
         fields.email.value = button.dataset.email || '';
@@ -343,6 +346,13 @@
         fields.career.value = button.dataset.career || '';
         fields.password.value = '';
         fields.password_confirmation.value = '';
+
+        fields.full_name.readOnly = sharedIdentity;
+        fields.email.readOnly = sharedIdentity;
+        fields.password.disabled = sharedIdentity;
+        fields.password_confirmation.disabled = sharedIdentity;
+
+        if (sharedIdentityNote) sharedIdentityNote.hidden = !sharedIdentity;
     };
 
     document.addEventListener('click', event => {
