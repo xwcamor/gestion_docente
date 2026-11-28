@@ -411,7 +411,7 @@ class InstitutionalExcelService
 
         $topics = [];
         foreach ($week?->contentItems ?? collect() as $item) {
-            if ($item->approved && in_array($item->category, ['TECHNOLOGICAL', 'COMPLEMENTARY', 'VIRTUAL'], true)) {
+            if ($item->approved && in_array($item->category, ['TECHNOLOGICAL', 'COMPLEMENTARY'], true)) {
                 $topics[] = '• '.$item->content;
             }
         }
