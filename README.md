@@ -166,7 +166,7 @@ Esta pantalla no asigna todavía los NRC a salones ni cambia horarios, ciclos o 
 
 La configuración, el catálogo y los modelos operativos usan la institución activa de la cuenta. Los ciclos, cursos, alumnos, feriados, auditoría y sus registros relacionados se filtran por tenant; las cuentas también tienen membresías institucionales y pueden cambiar de institución desde el menú de cuenta. La administración de plataforma permite crear instituciones y vincular cuentas existentes. La separación de los campos académicos del perfil docente por institución también está implementada.
 
-La migración `2026_11_28_000002_create_institution_professor_profiles_table.php` crea una ficha por combinación docente/institución y copia los datos actuales sin cambiar los IDs de profesor ni las relaciones académicas. Nombre, correo y contraseña siguen perteneciendo a la cuenta global; ID institucional, escuela y carrera pertenecen a la institución activa. Ejecuta las migraciones pendientes:
+La migración `2026_11_28_000002_create_institution_professor_profiles_table.php` crea una ficha por combinación docente/institución y copia los datos del perfil legado únicamente al tenant activo original, sin cambiar los IDs de profesor ni las relaciones académicas. No replica esos datos en otras instituciones. Nombre, correo y contraseña siguen perteneciendo a la cuenta global; ID institucional, escuela y carrera pertenecen a la institución activa. Ejecuta las migraciones pendientes:
 
 ```powershell
 git switch main
