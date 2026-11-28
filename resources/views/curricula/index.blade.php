@@ -72,7 +72,7 @@
                     @if($suggestions->isNotEmpty())
                         <details class="curriculum-review-week" @if($loop->first) open @endif>
                             <summary>
-                                **Semana {{ $week->week_number }}**
+                                <strong>Semana {{ $week->week_number }}</strong>
                                 @if($week->source_topic) · {{ $week->source_topic }} @endif
                                 <span>{{ $suggestions->where('approved', true)->count() }}/{{ $suggestions->count() }} aprobadas</span>
                             </summary>
