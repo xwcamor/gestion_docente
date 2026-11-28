@@ -5,18 +5,16 @@ namespace App\Http\Controllers;
 use App\Models\CourseModality;
 use App\Services\CalendarService;
 use App\Services\ExcelDocumentService;
-use App\Services\FiveMinuteTalkService;
 use App\Services\WeeklyScheduleService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 
 class CourseModalityController extends Controller
 {
-    public function show(CourseModality $modality, FiveMinuteTalkService $talkService, ExcelDocumentService $excelDocuments)
+    public function show(CourseModality $modality, ExcelDocumentService $excelDocuments)
     {
         $this->owned($modality);
         $modality->load(['assignment.course', 'assignment.group.cycle', 'schedules']);
-        $talkService->ensureScheduled($modality->assignment->group);
 
         $enrollmentsCount = $modality->enrollments()->count();
         $sessionCount = $modality->sessions()->count();
