@@ -140,6 +140,7 @@ Route::middleware(['auth', 'professor'])->group(function () {
     Route::prefix('administracion')->name('admin.')->middleware('admin')->group(function () {
         Route::get('/institucion/configuracion', [InstitutionConfigurationController::class, 'index'])->name('institution.settings');
         Route::patch('/institucion/configuracion', [InstitutionConfigurationController::class, 'updateInstitution'])->name('institution.settings.update');
+        Route::patch('/institucion/identidad-visual', [InstitutionConfigurationController::class, 'updateBranding'])->name('institution.branding.update');
         Route::patch('/institucion/reglas-academicas', [InstitutionConfigurationController::class, 'updateAcademicRules'])->name('institution.rules.update');
         Route::patch('/institucion/unidades/{unit}', [InstitutionConfigurationController::class, 'updateUnit'])->name('institution.units.update');
         Route::patch('/institucion/tipos-periodo/{periodType}', [InstitutionConfigurationController::class, 'updatePeriodType'])->name('institution.period-types.update');
