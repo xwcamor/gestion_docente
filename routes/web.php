@@ -41,6 +41,7 @@ Route::middleware(['auth', 'platform-admin'])->prefix('plataforma')->name('platf
     Route::get('/instituciones/{institution}', [PlatformInstitutionController::class, 'show'])->name('institutions.show');
     Route::patch('/instituciones/{institution}', [PlatformInstitutionController::class, 'update'])->name('institutions.update');
     Route::post('/instituciones/{institution}/membresias', [PlatformInstitutionController::class, 'storeMembership'])->name('institutions.memberships.store');
+    Route::post('/instituciones/{institution}/cuentas', [PlatformInstitutionController::class, 'storeAccount'])->name('institutions.accounts.store');
     Route::patch('/instituciones/{institution}/membresias/{membership}', [PlatformInstitutionController::class, 'updateMembership'])->name('institutions.memberships.update');
 });
 
