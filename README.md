@@ -133,6 +133,14 @@ Los Excel oficiales TEC/TAL todavía deben cargarse como archivos reales en la c
 
 ---
 
+## Producto principal: herramienta rápida del tutor
+
+El flujo prioritario es importar la distribución de carga (imagen/PDF/Excel), el calendario de Blackboard (.ics) y varios PDF curriculares. El sistema debe reconocer las fuentes, cruzar cursos/NRC/modalidades, organizar el árbol periodo → grupo → curso → TEC/TALL, calcular fechas reales y generar solo dos tipos de documentos por modalidad: Plan de sesión y Control de avance.
+
+No se considera parte del flujo principal completar manualmente una plantilla de horarios, copiar prompts o pegar JSON. La IA se ejecutará internamente desde el backend; solo se revisarán asociaciones ambiguas o conflictos entre fuentes. Las horas asincrónicas se conservan como bloques informativos y nunca generan sesiones ni documentos de clase.
+
+Consulta [docs/PLAN_PRODUCTO_TUTOR_RAPIDO.md](docs/PLAN_PRODUCTO_TUTOR_RAPIDO.md) para el alcance acordado, las fuentes de autoridad, las reglas de calendario, los criterios de aceptación y las fases de implementación.
+
 ## Administración de la plataforma SaaS
 
 El administrador de plataforma es distinto del administrador de una institución. El primero registra instituciones y asigna membresías; el segundo administra únicamente los datos de su institución.
@@ -154,7 +162,7 @@ El último administrador de plataforma no puede ser revocado. Luego cierra sesi�
 
 Desde ese módulo se puede crear una institución, actualizar su identidad, activarla o suspenderla, crear cuentas docentes/administradoras nuevas y vincular cuentas existentes. Las membresías admiten fechas de inicio y fin; suspender una membresía conserva el historial y no elimina la cuenta. Las cuentas nuevas reciben una contraseña inicial definida por el administrador; esta versión no envía invitaciones por correo, por lo que la contraseña debe entregarse al usuario por un canal seguro. La plataforma impide suspender la última institución activa o dejar una institución sin administrador activo.
 
-**Límite actual:** la vinculación reutiliza cuentas con perfil docente existente. Los atributos del perfil docente (ID institucional, escuela y carrera) todavía son globales; no deben editarse desde una institución cuando esa cuenta también pertenezca a otra. La administración de plataforma ya está implementada, pero la verificación con dos tenants y las pruebas completas de aislamiento siguen pendientes. No habilites una segunda institución para operación real hasta completar esa validación.
+**Límite actual:** las cuentas nuevas y las existentes pueden vincularse a instituciones y los datos académicos del perfil docente (ID institucional, escuela y carrera) se guardan por tenant. La administración de plataforma y el aislamiento requieren todavía validación funcional completa con dos instituciones en Laragon.
 
 ## Identidad visual por institución
 
