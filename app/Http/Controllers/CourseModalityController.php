@@ -3,12 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\CourseModality;
-use App\Models\Holiday;
 use App\Services\CalendarService;
 use App\Services\ExcelDocumentService;
 use App\Services\FiveMinuteTalkService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 
 class CourseModalityController extends Controller
 {
@@ -25,17 +23,22 @@ class CourseModalityController extends Controller
         $hasCurriculumTopics = $excelDocuments->hasCurriculumTopics($modality);
 
         $hasCourseDates = $modality->start_date !== null && $modality->end_date !== null;
-        $classSchedules = $modality->schedules
-            ->where('block_type', 'CLASS')
+        $allSchedules = $modality->schedules
             ->sortBy(fn ($schedule) => sprintf('%d|%s', $schedule->day_of_week, $schedule->start_time))
             ->values();
+        $classSchedules = $allSchedules->where('block_type', 'CLASS')->values();
+        $asyncSchedules = $allSchedules->where('block_type', 'ASYNC')->values();
         $hasAnySchedule = $classSchedules->isNotEmpty();
         $hasClassSchedule = $hasAnySchedule;
-        $schedulesByDay = $classSchedules->groupBy('day_of_week');
+        $schedulesByDay = $allSchedules->groupBy('day_of_week');
         $weeklyMinutes = $classSchedules->sum(
             fn ($schedule) => $schedule->duration_minutes / max(1, (int) ($schedule->repeat_interval_weeks ?? 1))
         );
+        $asyncWeeklyMinutes = $asyncSchedules->sum(
+            fn ($schedule) => $schedule->duration_minutes / max(1, (int) ($schedule->repeat_interval_weeks ?? 1))
+        );
         $weeklyHoursCalculated = round($weeklyMinutes / 60, 2);
+        $asyncWeeklyHoursCalculated = round($asyncWeeklyMinutes / 60, 2);
         $sessionsWithContentCount = $modality->sessions()
             ->where('status', 'scheduled')
             ->where(function ($query) {
@@ -70,34 +73,12 @@ class CourseModalityController extends Controller
             ->paginate(10, ['*'], 'documents_page')
             ->withQueryString();
 
-        $blockedHolidaysQuery = Holiday::query()
-            ->where('blocks_classes', true)
-            ->where(function ($query) use ($modality) {
-                $query->whereNull('professor_id')
-                    ->orWhere('professor_id', $modality->assignment->group->professor_id);
-            });
-        if ($modality->start_date && $modality->end_date) {
-            $blockedHolidaysQuery->whereBetween('holiday_date', [
-                $modality->start_date->toDateString(),
-                $modality->end_date->toDateString(),
-            ]);
-        }
-        $blockedHolidays = $blockedHolidaysQuery
-            ->orderBy('holiday_date')
-            ->get(['holiday_date', 'name'])
-            ->map(fn ($holiday) => [
-                'date' => Carbon::parse($holiday->holiday_date)->toDateString(),
-                'name' => $holiday->name,
-            ])
-            ->values();
-        $holidayDates = $blockedHolidays->pluck('date')->all();
-
         return view('modalities.show', compact(
             'modality',
-            'holidayDates',
-            'blockedHolidays',
             'schedulesByDay',
             'weeklyHoursCalculated',
+            'asyncWeeklyHoursCalculated',
+            'asyncSchedules',
             'enrollmentsCount',
             'sessionCount',
             'scheduledSessionCount',
@@ -131,6 +112,7 @@ class CourseModalityController extends Controller
             'schedules.*.day_of_week' => 'nullable|integer|min:1|max:7',
             'schedules.*.start_time' => 'nullable|date_format:H:i',
             'schedules.*.end_time' => 'nullable|date_format:H:i',
+            'schedules.*.block_type' => 'nullable|in:CLASS,ASYNC',
             'schedules.*.classroom' => 'nullable|string|max:100',
             'schedules.*.instruction_type' => 'nullable|in:THEORY,LAB',
             'schedules.*.repeat_interval_weeks' => 'nullable|integer|min:1|max:52',
@@ -142,87 +124,27 @@ class CourseModalityController extends Controller
             'classroom' => 'nullable|string|max:100',
         ]);
 
-        $normalizedSchedules = [];
-        if ($request->has('schedules_present')) {
-            foreach (($data['schedules'] ?? []) as $index => $schedule) {
-                // El tipo por defecto no convierte una fila vacía en un bloque incompleto.
-                $hasValues = !empty($schedule['days'] ?? [])
-                    || filled($schedule['day_of_week'] ?? null)
-                    || filled($schedule['start_time'] ?? null)
-                    || filled($schedule['end_time'] ?? null)
-                    || filled($schedule['classroom'] ?? null);
-                if (! $hasValues) {
-                    continue;
-                }
-
-                $selectedDays = array_values(array_unique(array_map('intval', $schedule['days'] ?? [])));
-                if (!$selectedDays && !empty($schedule['day_of_week'])) {
-                    $selectedDays = [(int) $schedule['day_of_week']];
-                }
-
-                if (!$selectedDays || empty($schedule['start_time']) || empty($schedule['end_time'])) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
-                        "schedules.{$index}.days" => 'Selecciona al menos un día e indica la hora de inicio y fin del bloque.',
-                    ]);
-                }
-
-                if ($schedule['end_time'] <= $schedule['start_time']) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
-                        "schedules.{$index}.end_time" => 'La hora de fin debe ser posterior a la hora de inicio.',
-                    ]);
-                }
-
-                $startMinute = (int) substr($schedule['start_time'], 3, 2);
-                $endMinute = (int) substr($schedule['end_time'], 3, 2);
-                if ($startMinute % 15 !== 0 || $endMinute % 15 !== 0) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
-                        "schedules.{$index}.start_time" => 'Usa intervalos de 15 minutos (por ejemplo, 09:00, 09:15 o 09:30).',
-                    ]);
-                }
-
-                foreach ($selectedDays as $day) {
-                    $normalizedSchedules[] = [
-                        'day_of_week' => $day,
-                        'start_time' => $schedule['start_time'],
-                        'end_time' => $schedule['end_time'],
-                        'classroom' => $schedule['classroom'] ?? null,
-                        'instruction_type' => $schedule['instruction_type'] ?? 'THEORY',
-                        'repeat_interval_weeks' => (int) ($schedule['repeat_interval_weeks'] ?? 1),
-                    ];
-                }
-            }
-        } elseif (! empty($data['days']) && isset($data['start_time'], $data['end_time']) && $data['end_time'] > $data['start_time']) {
-            foreach (array_unique($data['days']) as $day) {
-                $normalizedSchedules[] = [
-                    'day_of_week' => (int) $day,
-                    'start_time' => $data['start_time'],
-                    'end_time' => $data['end_time'],
+        $scheduleSummary = app(\\App\\Services\\WeeklyScheduleService::class)->normalize(
+            $request->has('schedules_present')
+                ? ($data['schedules'] ?? [])
+                : collect($data['days'] ?? [])->map(fn ($day) => [
+                    'days' => [(int) $day],
+                    'start_time' => $data['start_time'] ?? null,
+                    'end_time' => $data['end_time'] ?? null,
                     'classroom' => $data['classroom'] ?? null,
                     'instruction_type' => 'THEORY',
                     'repeat_interval_weeks' => 1,
-                ];
-            }
-        }
-
-        $dayNames = [1 => 'lunes', 2 => 'martes', 3 => 'miércoles', 4 => 'jueves', 5 => 'viernes', 6 => 'sábado', 7 => 'domingo'];
-        foreach (collect($normalizedSchedules)->groupBy('day_of_week') as $day => $blocks) {
-            $ordered = $blocks->sortBy('start_time')->values();
-            for ($index = 1; $index < $ordered->count(); $index++) {
-                if ($ordered[$index]['start_time'] < $ordered[$index - 1]['end_time']) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
-                        'schedules' => 'Hay bloques que se cruzan el mismo día. Revisa el horario del '.$dayNames[$day].'.',
-                    ]);
-                }
-            }
-        }
-
-        $weeklyMinutes = collect($normalizedSchedules)->sum(
-            fn ($schedule) => max(0, (strtotime($schedule['end_time']) - strtotime($schedule['start_time'])) / 60)
-                / max(1, (int) ($schedule['repeat_interval_weeks'] ?? 1))
+                    'block_type' => 'CLASS',
+                ])->all()
         );
-        $weeklyHours = round($weeklyMinutes / 60, 2);
+        $normalizedSchedules = $scheduleSummary['schedules'];
+        $weeklyHours = $scheduleSummary['class_hours'];
+        $asyncWeeklyHours = $scheduleSummary['async_hours'];
+        $hasClassSchedules = collect($normalizedSchedules)->contains(
+            fn ($schedule) => $schedule['block_type'] === 'CLASS'
+        );
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($modality, $data, $normalizedSchedules, $weeklyHours) {
+DB::transaction(function () use ($modality, $data, $normalizedSchedules, $weeklyHours) {
             $modality->update([
                 'nrc' => $data['nrc'] ?? null,
                 'start_date' => $data['start_date'] ?? null,
@@ -231,20 +153,24 @@ class CourseModalityController extends Controller
                 'curriculum_start_week' => 1,
             ]);
 
-            // Los registros nuevos son siempre clases presenciales: teoría o laboratorio.
-            // Los antiguos bloques ASYNC desaparecen al guardar esta configuración.
+            // Persist both synchronous class blocks and asynchronous periods.
+            // CalendarService deliberately reads only CLASS blocks.
             $modality->schedules()->delete();
             foreach ($normalizedSchedules as $schedule) {
-                $modality->schedules()->create($schedule + ['block_type' => 'CLASS']);
+                $modality->schedules()->create($schedule);
             }
         });
 
-        $calendarMessage = 'Datos guardados. Carga semanal calculada: '.number_format($weeklyHours, 2).' horas.';
-        if ($modality->start_date && $modality->end_date && $normalizedSchedules) {
+        $calendarMessage = 'Datos guardados. Horas síncronas: '.number_format($weeklyHours, 2)
+            .' h/semana. Horas asincrónicas (no generan sesiones): '.number_format($asyncWeeklyHours, 2).' h/semana.';
+
+        if ($modality->start_date && $modality->end_date && $hasClassSchedules) {
             $result = $calendar->rebuild($modality);
-            $calendarMessage .= " Calendario recalculado: {$result['scheduled']} bloques de clase; {$result['holidays']} fechas feriadas excluidas. Los Excel anteriores quedaron marcados para regeneración.";
+            $calendarMessage .= " Se programaron {$result['scheduled']} clases reales. Los Excel anteriores quedaron marcados para regeneración.";
+        } elseif ($asyncWeeklyHours > 0) {
+            $calendarMessage .= ' Se guardaron las horas asincrónicas. Agrega al menos un bloque de clase síncrona para generar sesiones.';
         } else {
-            $calendarMessage .= ' Completa el rango de fechas y agrega al menos un bloque para generar las sesiones.';
+            $calendarMessage .= ' Completa el rango de fechas y agrega al menos un bloque de clase para generar las sesiones.';
         }
 
         return redirect()->route('modalities.show', $modality)->with('success', $calendarMessage);
@@ -255,7 +181,7 @@ class CourseModalityController extends Controller
         $this->owned($modality);
         $result = $calendar->rebuild($modality);
 
-        $message = "Calendario actualizado: {$result['scheduled']} sesiones presenciales, {$result['holidays']} feriados; {$result['class_hours_in_range']} horas presenciales en el rango.";
+        $message = "Calendario actualizado: {$result['scheduled']} clases síncronas; {$result['class_hours_in_range']} horas programadas en el rango. Las horas asincrónicas no generan sesiones.";
         if ($result['weekly_hours_difference'] !== null && abs($result['weekly_hours_difference']) > 0.01) {
             $message .= " La carga semanal calculada es {$result['weekly_hours_from_schedule']} h y la declarada es {$result['declared_weekly_hours']} h; revisa la diferencia.";
         }
