@@ -65,6 +65,27 @@ class ExcelDocumentService
             'schedules',
         ]);
 
+        if (in_array($type, ['plan', 'registro'], true)) {
+            $hasSynchronousSchedule = $modality->schedules
+                ->contains(fn ($schedule) => $schedule->block_type === 'CLASS');
+
+            if (!$modality->start_date || !$modality->end_date || !$hasSynchronousSchedule) {
+                throw ValidationException::withMessages([
+                    'document' => 'Primero configura el rango de fechas y al menos un bloque de clase síncrona para esta modalidad. Las horas asincrónicas no generan estos documentos.',
+                ]);
+            }
+
+            $hasGeneratedClasses = $modality->sessions()
+                ->whereNotIn('status', ['holiday', 'cancelled'])
+                ->exists();
+
+            if (!$hasGeneratedClasses) {
+                throw ValidationException::withMessages([
+                    'document' => 'Todavía no hay fechas de clase calculadas. Guarda la programación horaria y vuelve a generar el documento.',
+                ]);
+            }
+        }
+
         if (
             in_array($type, ['plan', 'registro'], true)
             && !$this->hasCurriculumTopics($modality)
