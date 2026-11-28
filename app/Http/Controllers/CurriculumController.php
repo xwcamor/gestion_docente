@@ -6,6 +6,7 @@ use App\Models\CourseAssignment;
 use App\Models\Curriculum;
 use App\Models\CurriculumContentItem;
 use App\Services\CurriculumImportService;
+use App\Services\OpenAIResponsesClient;
 use App\Services\CalendarService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -37,7 +38,7 @@ class CurriculumController extends Controller
             ->with('success', 'Para analizar la malla, selecciona el PDF y pulsa «Analizar PDF y continuar».');
     }
 
-    public function extract(Request $request, CourseAssignment $assignment, CurriculumImportService $service)
+    public function extract(Request $request, CourseAssignment $assignment, CurriculumImportService $service, OpenAIResponsesClient $openAI)
     {
         $this->owned($assignment);
         $request->validate(['curriculum_pdf' => 'required|file|mimes:pdf|max:20480']);
@@ -60,7 +61,7 @@ class CurriculumController extends Controller
         $textExtractionWarning = (bool) ($extracted['text_extraction_warning'] ?? false);
         $prompt = $service->buildPrompt($extracted['text'], $assignment, $promptGeneratedAt->toIso8601String(), $sections);
         $promptSha256 = hash('sha256', $prompt);
-        session()->put('curriculum_pdf_'.$token, [
+        $source = [
             'assignment_id' => $assignment->id,
             'path' => $relative,
             'text_path' => $textPath,
@@ -71,10 +72,61 @@ class CurriculumController extends Controller
             'prompt_sha256' => $promptSha256,
             'sections' => $sections,
             'text_extraction_warning' => $textExtractionWarning,
-        ]);
+        ];
+        session()->put('curriculum_pdf_'.$token, $source);
+
+        if ($openAI->enabled()) {
+            try {
+                $payload = $openAI->analyzeFile(
+                    Storage::disk('local')->path($relative),
+                    'application/pdf',
+                    $file->getClientOriginalName(),
+                    $prompt
+                );
+
+                $payload['processing'] = array_merge(
+                    is_array($payload['processing'] ?? null) ? $payload['processing'] : [],
+                    [
+                        'prompt_version' => $promptVersion,
+                        'prompt_generated_at' => $promptGeneratedAt->toIso8601String(),
+                    ]
+                );
+                $payload = $service->validatePayload($payload);
+
+                $jsonToken = bin2hex(random_bytes(20));
+                $jsonPath = 'curricula/pending/'.$jsonToken.'.json';
+                Storage::disk('local')->put(
+                    $jsonPath,
+                    json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR)
+                );
+
+                $promptInfo = [
+                    'prompt_version' => $promptVersion,
+                    'prompt_generated_at' => $promptGeneratedAt->toIso8601String(),
+                    'prompt_sha256' => $promptSha256,
+                ];
+
+                session()->put('curriculum_json_'.$jsonToken, [
+                    'assignment_id' => $assignment->id,
+                    'path' => $jsonPath,
+                    'source' => $source,
+                    'source_token' => $token,
+                    'prompt_info' => $promptInfo,
+                ]);
+
+                return view('curricula.preview', ['assignment' => $assignment, 'payload' => $payload, 'token' => $jsonToken, 'promptInfo' => $promptInfo]);
+            } catch (\\Throwable $exception) {
+                report($exception);
+
+                return redirect()
+                    ->route('curricula.prompt', ['assignment' => $assignment, 'token' => $token])
+                    ->with('warning', 'La IA automática no pudo completar el análisis. El PDF quedó guardado y puedes reintentar o usar el flujo alternativo.');
+            }
+        }
+
         return redirect()
             ->route('curricula.prompt', ['assignment' => $assignment, 'token' => $token])
-            ->with('success', 'PDF leído correctamente. Tu prompt está listo para usar en ChatGPT.');
+            ->with('warning', 'Para activar el análisis automático, configura OPENAI_API_KEY en el servidor. El flujo alternativo sigue disponible.');
     }
 
     public function showPrompt(CourseAssignment $assignment, string $token, CurriculumImportService $service)
