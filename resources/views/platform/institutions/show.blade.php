@@ -106,6 +106,62 @@
 <section class="card">
     <div class="card-head">
         <div>
+            <h2>Crear cuenta nueva</h2>
+            <p class="card-description">Registra un docente o el primer administrador directamente en esta institución.</p>
+        </div>
+    </div>
+    <form method="POST" action="{{ route('platform.institutions.accounts.store', $institution) }}" data-loading-form="1">
+        @csrf
+        <div>
+            <label for="new_full_name">Nombre completo</label>
+            <input class="field" id="new_full_name" name="new_full_name" value="{{ old('new_full_name') }}" maxlength="255" required>
+            @error('new_full_name')<p class="field-error">{{ $message }}</p>@enderror
+        </div>
+        <div>
+            <label for="new_email">Correo de acceso</label>
+            <input class="field" type="email" id="new_email" name="new_email" value="{{ old('new_email') }}" maxlength="255" required>
+            @error('new_email')<p class="field-error">{{ $message }}</p>@enderror
+        </div>
+        <div>
+            <label for="new_role">Rol en esta institución</label>
+            <select class="field" id="new_role" name="new_role" required>
+                <option value="teacher" @selected(old('new_role', 'teacher') === 'teacher')>Docente</option>
+                <option value="admin" @selected(old('new_role') === 'admin')>Administrador institucional</option>
+            </select>
+            @error('new_role')<p class="field-error">{{ $message }}</p>@enderror
+        </div>
+        <div>
+            <label for="new_institutional_id">ID institucional (opcional)</label>
+            <input class="field" id="new_institutional_id" name="new_institutional_id" value="{{ old('new_institutional_id') }}" maxlength="255">
+            @error('new_institutional_id')<p class="field-error">{{ $message }}</p>@enderror
+        </div>
+        <div>
+            <label for="new_school">Escuela (opcional)</label>
+            <input class="field" id="new_school" name="new_school" value="{{ old('new_school') }}" maxlength="255">
+            @error('new_school')<p class="field-error">{{ $message }}</p>@enderror
+        </div>
+        <div>
+            <label for="new_career">Carrera (opcional)</label>
+            <input class="field" id="new_career" name="new_career" value="{{ old('new_career') }}" maxlength="255">
+            @error('new_career')<p class="field-error">{{ $message }}</p>@enderror
+        </div>
+        <div>
+            <label for="new_password">Contraseña inicial</label>
+            <input class="field" type="password" id="new_password" name="new_password" minlength="10" autocomplete="new-password" required>
+            @error('new_password')<p class="field-error">{{ $message }}</p>@enderror
+        </div>
+        <div>
+            <label for="new_password_confirmation">Confirmar contraseña</label>
+            <input class="field" type="password" id="new_password_confirmation" name="new_password_confirmation" minlength="10" autocomplete="new-password" required>
+        </div>
+        <p class="help">Entrega la contraseña inicial al usuario por un canal seguro. El sistema no envía invitaciones por correo en esta versión.</p>
+        <button class="btn" type="submit" @disabled($institution->status !== 'active')>Crear cuenta en esta institución</button>
+    </form>
+</section>
+
+<section class="card">
+    <div class="card-head">
+        <div>
             <h2>Cuentas vinculadas</h2>
             <p class="card-description">{{ $activeAdministrators }} administradores institucionales activos. Debe mantenerse al menos uno.</p>
         </div>
