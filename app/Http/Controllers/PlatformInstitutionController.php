@@ -126,7 +126,7 @@ class PlatformInstitutionController extends Controller
         if ($institution->status === 'active' && $data['status'] === 'suspended') {
             $otherActiveInstitutions = Institution::query()
                 ->where('status', 'active')
-                ->whereKeyNot($institution->getKey())
+                ->where('id', '<>', $institution->getKey())
                 ->count();
 
             if ($otherActiveInstitutions === 0) {
@@ -221,7 +221,7 @@ class PlatformInstitutionController extends Controller
 
         if ($wasActiveAdministrator && !$willRemainAdministrator) {
             $otherActiveAdministratorExists = $institution->memberships()
-                ->whereKeyNot($membership->getKey())
+                ->where('id', '<>', $membership->getKey())
                 ->whereIn('role', ['owner', 'admin'])
                 ->where('status', 'active')
                 ->where(fn ($query) => $query->whereNull('starts_on')->orWhereDate('starts_on', '<=', today()))
@@ -236,7 +236,7 @@ class PlatformInstitutionController extends Controller
             }
         }
 
-        if ($data['status'] === 'active' && !$institution->isActive()) {
+        if ($data['status'] === 'active' && $institution->status !== 'active') {
             throw ValidationException::withMessages([
                 'status' => 'Reactiva la institución antes de habilitar a sus miembros.',
             ]);
