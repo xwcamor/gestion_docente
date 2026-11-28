@@ -77,6 +77,23 @@ class InstitutionTenantScopeTest extends TestCase
             $table->unique(['institution_id', 'user_id']);
         });
 
+        Schema::create('audit_logs', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('institution_id')->nullable();
+            $table->unsignedBigInteger('user_id')->nullable();
+            $table->unsignedBigInteger('professor_id')->nullable();
+            $table->string('module', 80);
+            $table->string('event', 80);
+            $table->string('auditable_type')->nullable();
+            $table->unsignedBigInteger('auditable_id')->nullable();
+            $table->string('description', 500);
+            $table->text('before_data')->nullable();
+            $table->text('after_data')->nullable();
+            $table->string('ip_address', 45)->nullable();
+            $table->text('user_agent')->nullable();
+            $table->timestamps();
+        });
+
         Schema::create('cycles', function (Blueprint $table): void {
             $table->id();
             $table->unsignedBigInteger('institution_id');
