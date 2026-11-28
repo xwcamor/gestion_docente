@@ -356,6 +356,59 @@ class InstitutionTenantScopeTest extends TestCase
         ]);
     }
 
+    public function test_institution_branding_is_saved_only_for_the_selected_tenant(): void
+    {
+        $first = Institution::query()->create([
+            'code' => 'BRANDING_A',
+            'slug' => 'branding-a',
+            'name' => 'Branding A',
+            'status' => 'active',
+        ]);
+        $second = Institution::query()->create([
+            'code' => 'BRANDING_B',
+            'slug' => 'branding-b',
+            'name' => 'Branding B',
+            'status' => 'active',
+        ]);
+
+        $user = User::query()->create([
+            'name' => 'Administrador',
+            'email' => 'branding-admin@example.test',
+            'password' => 'password',
+            'role' => 'profesor',
+            'is_active' => true,
+        ]);
+        $user->professor()->create(['full_name' => $user->name]);
+
+        foreach ([$first, $second] as $institution) {
+            InstitutionMembership::query()->create([
+                'institution_id' => $institution->id,
+                'user_id' => $user->id,
+                'role' => 'admin',
+                'status' => 'active',
+            ]);
+        }
+
+        $this->actingAs($user);
+        $this->app['session.store']->put('current_institution_id', $first->id);
+
+        $this->patch('/administracion/institucion/identidad-visual', [
+            'brand_name' => 'Portal A',
+            'brand_short_name' => 'PA',
+            'brand_subtitle' => 'Gestión académica A',
+            'brand_primary_color' => '#1A5276',
+            'brand_primary_hover' => '#154360',
+        ])->assertRedirect();
+
+        $updatedFirst = Institution::query()->findOrFail($first->id);
+        $this->assertSame('Portal A', $updatedFirst->settings['branding']['name']);
+        $this->assertSame('PA', $updatedFirst->settings['branding']['short_name']);
+        $this->assertSame('#1A5276', $updatedFirst->settings['branding']['primary_color']);
+
+        $untouchedSecond = Institution::query()->findOrFail($second->id);
+        $this->assertArrayNotHasKey('branding', $untouchedSecond->settings ?? []);
+    }
+
     public function test_platform_admin_can_create_a_tenant_account_with_a_separate_profile(): void
     {
         $origin = Institution::query()->create([
