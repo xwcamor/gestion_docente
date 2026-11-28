@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Cycle;
 use App\Models\Institution;
 use App\Models\InstitutionMembership;
+use App\Models\Professor;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +41,28 @@ class InstitutionTenantScopeTest extends TestCase
             $table->boolean('is_active')->default(true);
             $table->boolean('is_platform_admin')->default(false);
             $table->timestamps();
+        });
+
+        Schema::create('professors', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('user_id')->unique();
+            $table->string('institutional_id')->nullable();
+            $table->string('full_name');
+            $table->string('school')->nullable();
+            $table->string('career')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('institution_professor_profiles', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('institution_id');
+            $table->unsignedBigInteger('professor_id');
+            $table->string('institutional_id', 80)->nullable();
+            $table->string('school')->nullable();
+            $table->string('career')->nullable();
+            $table->timestamps();
+            $table->unique(['institution_id', 'professor_id']);
+            $table->unique(['institution_id', 'institutional_id']);
         });
 
         Schema::create('institution_memberships', function (Blueprint $table): void {
@@ -138,6 +161,86 @@ class InstitutionTenantScopeTest extends TestCase
             (int) $forgedCycle->institution_id,
             'El tenant de creación debe provenir de la membresía activa, no del formulario.'
         );
+    }
+
+    public function test_one_professor_can_have_different_institutional_details_per_tenant(): void
+    {
+        $first = Institution::query()->create([
+            'code' => 'TENANT_PROFILE_A',
+            'slug' => 'tenant-profile-a',
+            'name' => 'Tenant Profile A',
+            'status' => 'active',
+        ]);
+        $second = Institution::query()->create([
+            'code' => 'TENANT_PROFILE_B',
+            'slug' => 'tenant-profile-b',
+            'name' => 'Tenant Profile B',
+            'status' => 'active',
+        ]);
+
+        $user = User::query()->create([
+            'name' => 'Docente compartido',
+            'email' => 'compartido@example.test',
+            'password' => 'password',
+            'role' => 'profesor',
+            'is_active' => true,
+        ]);
+
+        foreach ([$first, $second] as $institution) {
+            InstitutionMembership::query()->create([
+                'institution_id' => $institution->id,
+                'user_id' => $user->id,
+                'role' => 'teacher',
+                'status' => 'active',
+            ]);
+        }
+
+        $professor = Professor::query()->create([
+            'user_id' => $user->id,
+            'full_name' => $user->name,
+            'institutional_id' => 'LEGACY-ID',
+            'school' => 'LEGACY SCHOOL',
+            'career' => 'LEGACY CAREER',
+        ]);
+
+        DB::table('institution_professor_profiles')->insert([
+            [
+                'institution_id' => $first->id,
+                'professor_id' => $professor->id,
+                'institutional_id' => 'DOC-A',
+                'school' => 'ESCUELA A',
+                'career' => 'CARRERA A',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'institution_id' => $second->id,
+                'professor_id' => $professor->id,
+                'institutional_id' => 'DOC-B',
+                'school' => 'ESCUELA B',
+                'career' => 'CARRERA B',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+
+        $this->actingAs($user);
+        $this->app['session.store']->put('current_institution_id', $first->id);
+
+        $firstTenantProfessor = Professor::query()->findOrFail($professor->id);
+
+        $this->assertSame('DOC-A', $firstTenantProfessor->institutional_id);
+        $this->assertSame('ESCUELA A', $firstTenantProfessor->school);
+        $this->assertSame('CARRERA A', $firstTenantProfessor->career);
+
+        $this->app->forgetScopedInstances();
+        $this->app['session.store']->put('current_institution_id', $second->id);
+
+        $secondTenantProfessor = Professor::query()->findOrFail($professor->id);
+
+        $this->assertSame('DOC-B', $secondTenantProfessor->institutional_id);
+        $this->assertSame('ESCUELA B', $secondTenantProfessor->school);
+        $this->assertSame('CARRERA B', $secondTenantProfessor->career);
     }
 
     public function test_user_with_multiple_memberships_must_select_one_before_querying_tenant_data(): void
