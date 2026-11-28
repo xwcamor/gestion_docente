@@ -209,7 +209,7 @@ Las pruebas `InstitutionTenantScopeTest` verifican tres comportamientos de la ca
 - [x] Aplicar alcances institucionales a modelos operativos y relaciones hijas.
 - [x] Asignar membresías a las cuentas existentes y a las nuevas cuentas.
 - [x] Añadir selector/cambio de institución para usuarios con varias membresías.
-- [ ] Implementar administración de instituciones y asignación de membresías a otras cuentas.
+- [x] Implementar administración de instituciones y asignación de membresías a otras cuentas.
 - [ ] Verificar en Laragon los datos actuales y las acciones principales del sistema.
 - [ ] Crear dos tenants de prueba y demostrar que usuarios de uno no pueden consultar ni modificar los registros del otro.
 - [x] Añadir pruebas de alcance de ciclos por institución seleccionada, bloqueo sin contexto y protección del tenant al crear un registro raíz.
