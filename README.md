@@ -164,9 +164,20 @@ Desde esa pantalla puedes mantener el nombre institucional, país, zona horaria,
 
 Esta pantalla no asigna todavía los NRC a salones ni cambia horarios, ciclos o grupos existentes. La cantidad de semestres se define por versión de carrera, no como un valor único de la institución. Las duraciones permitidas se configuran como una lista separada por comas (por ejemplo, `4, 5, 6, 8`).
 
-La configuración, el catálogo y los modelos operativos usan la institución activa de la cuenta. Los ciclos, cursos, alumnos, feriados, auditoría y sus registros relacionados se filtran por tenant; las cuentas también tienen membresías institucionales y pueden cambiar de institución desde el menú de cuenta. La administración para crear nuevos tenants y asignar membresías a cuentas existentes, así como las pruebas de aislamiento entre dos instituciones, sigue pendiente. Consulta [docs/SAAS_INSTITUTIONAL_MODEL.md](docs/SAAS_INSTITUTIONAL_MODEL.md) antes de habilitar una segunda institución para operación real.
+La configuración, el catálogo y los modelos operativos usan la institución activa de la cuenta. Los ciclos, cursos, alumnos, feriados, auditoría y sus registros relacionados se filtran por tenant; las cuentas también tienen membresías institucionales y pueden cambiar de institución desde el menú de cuenta. La administración de plataforma permite crear instituciones y vincular cuentas existentes. La separación de los campos académicos del perfil docente por institución también está implementada.
 
-Las migraciones institucionales son aditivas: la siguiente migración asigna los registros operativos existentes a la única institución activa, sin cambiar sus IDs ni eliminar sus relaciones. Ejecuta:
+La migración `2026_11_28_000002_create_institution_professor_profiles_table.php` crea una ficha por combinación docente/institución y copia los datos actuales sin cambiar los IDs de profesor ni las relaciones académicas. Nombre, correo y contraseña siguen perteneciendo a la cuenta global; ID institucional, escuela y carrera pertenecen a la institución activa. Ejecuta las migraciones pendientes:
+
+```powershell
+git switch main
+git pull --ff-only origin main
+php artisan migrate
+php artisan optimize:clear
+```
+
+No se debe habilitar una segunda institución para operación real hasta terminar las pruebas completas de aislamiento entre dos tenants y comprobar el flujo en Laragon. Consulta [docs/SAAS_INSTITUTIONAL_MODEL.md](docs/SAAS_INSTITUTIONAL_MODEL.md) para conocer los límites que quedan pendientes.
+
+
 
 ```powershell
 git switch main
