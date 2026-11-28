@@ -193,6 +193,19 @@ class PlatformInstitutionController extends Controller
                 'ends_on' => $data['ends_on'] ?? null,
             ]);
             $membership->save();
+
+            // The platform admin may be operating from a different tenant.
+            // Use the target institution explicitly; do not resolve the
+            // platform admin's currently selected institution here.
+            DB::table('institution_professor_profiles')->insertOrIgnore([
+                'institution_id' => $institution->id,
+                'professor_id' => $user->professor->id,
+                'institutional_id' => null,
+                'school' => null,
+                'career' => null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
         });
 
         return back()->with('success', "La cuenta {$user->email} quedó vinculada a {$institution->name}.");
