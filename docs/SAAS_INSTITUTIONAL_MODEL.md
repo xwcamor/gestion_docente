@@ -204,6 +204,14 @@ La migración `2026_11_28_000002_create_institution_professor_profiles_table.php
 
 La validación de ID institucional evita duplicados dentro de la misma institución en los formularios de perfil y administración. El índice de consulta es no único para que la migración pueda conservar instalaciones históricas que ya tuvieran identificadores repetidos; los datos duplicados heredados deben revisarse antes de imponer una restricción física única.
 
+## Fase 7: identidad visual por institución
+
+La identidad visual opcional de cada tenant se guarda en `institutions.settings.branding`. Los campos configurables son nombre del sistema, siglas, descripción breve, color principal y color hover. La hoja de layout consulta la institución activa para aplicar estos valores; si la solicitud se encuentra en un área de plataforma sin tenant seleccionado o la institución no definió una marca, utiliza la identidad global de respaldo.
+
+La configuración se edita desde **Administración → Configuración institucional → Marca de la institución**. Los cambios no afectan la configuración de otros tenants. La preferencia personal de color de un usuario puede prevalecer sobre el color principal institucional.
+
+Queda pendiente cargar logos propios por institución y terminar la vinculación de plantillas Excel institucionales con sus tipos TEC/TALL.
+
 ### Lo que todavía falta para SaaS completo
 
 - [x] Pantalla administrativa de alta/edición/suspensión de instituciones.
@@ -215,7 +223,8 @@ La validación de ID institucional evita duplicados dentro de la misma instituci
 - [ ] Separar la información restante del perfil laboral (por ejemplo, datos de contrato y dedicación) si se configura por institución.
 - [ ] Revisión integral de consultas SQL directas y relaciones hijas en todos los módulos.
 - [ ] Pruebas automatizadas completas de autorización/aislamiento y verificación funcional en Laragon con dos instituciones.
-- [ ] Configurar plantillas Excel, módulos habilitados y branding para cada institución.
+- [x] Permitir nombre, siglas, descripción y colores de marca por institución.
+- [ ] Cargar logos propios y configurar plantillas Excel/módulos por institución.
 
 ### Checklist de portabilidad
 
