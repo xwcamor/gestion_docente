@@ -260,6 +260,102 @@ class InstitutionTenantScopeTest extends TestCase
         $this->assertSame('CARRERA B', $secondTenantProfessor->career);
     }
 
+    public function test_profile_update_changes_only_current_tenant_academic_details(): void
+    {
+        $first = Institution::query()->create([
+            'code' => 'PROFILE_UPDATE_A',
+            'slug' => 'profile-update-a',
+            'name' => 'Profile Update A',
+            'status' => 'active',
+        ]);
+        $second = Institution::query()->create([
+            'code' => 'PROFILE_UPDATE_B',
+            'slug' => 'profile-update-b',
+            'name' => 'Profile Update B',
+            'status' => 'active',
+        ]);
+
+        $user = User::query()->create([
+            'name' => 'Nombre Global',
+            'email' => 'perfil-compartido@example.test',
+            'password' => 'password',
+            'role' => 'profesor',
+            'is_active' => true,
+        ]);
+
+        $professor = $user->professor()->create([
+            'full_name' => 'Nombre Global',
+        ]);
+
+        foreach ([$first, $second] as $institution) {
+            InstitutionMembership::query()->create([
+                'institution_id' => $institution->id,
+                'user_id' => $user->id,
+                'role' => 'teacher',
+                'status' => 'active',
+            ]);
+        }
+
+        DB::table('institution_professor_profiles')->insert([
+            [
+                'institution_id' => $first->id,
+                'professor_id' => $professor->id,
+                'institutional_id' => 'DOC-A',
+                'school' => 'ESCUELA A',
+                'career' => 'CARRERA A',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'institution_id' => $second->id,
+                'professor_id' => $professor->id,
+                'institutional_id' => 'DOC-B',
+                'school' => 'ESCUELA B',
+                'career' => 'CARRERA B',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+
+        $this->actingAs($user);
+        $this->app['session.store']->put('current_institution_id', $first->id);
+
+        $this->patch('/perfil', [
+            'name' => 'Nombre Actualizado',
+            'email' => 'perfil-compartido@example.test',
+            'institutional_id' => 'DOC-A-NEW',
+            'school' => 'NUEVA ESCUELA A',
+            'career' => 'NUEVA CARRERA A',
+        ])->assertRedirect('/perfil');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'name' => 'Nombre Actualizado',
+            'email' => 'perfil-compartido@example.test',
+        ]);
+
+        $this->assertDatabaseHas('professors', [
+            'id' => $professor->id,
+            'full_name' => 'Nombre Actualizado',
+        ]);
+
+        $this->assertDatabaseHas('institution_professor_profiles', [
+            'institution_id' => $first->id,
+            'professor_id' => $professor->id,
+            'institutional_id' => 'DOC-A-NEW',
+            'school' => 'NUEVA ESCUELA A',
+            'career' => 'NUEVA CARRERA A',
+        ]);
+
+        $this->assertDatabaseHas('institution_professor_profiles', [
+            'institution_id' => $second->id,
+            'professor_id' => $professor->id,
+            'institutional_id' => 'DOC-B',
+            'school' => 'ESCUELA B',
+            'career' => 'CARRERA B',
+        ]);
+    }
+
     public function test_platform_admin_can_create_a_tenant_account_with_a_separate_profile(): void
     {
         $origin = Institution::query()->create([
