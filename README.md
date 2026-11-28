@@ -236,7 +236,7 @@ Para actualizaciones normales no uses `--seed`: ejecuta únicamente las migracio
 | `php artisan db:seed` | Ejecutar los seeders sin reconstruir las tablas. |
 | `php artisan gestion:crear-profesor --admin` | Crear una cuenta administradora con perfil docente. |
 | `php artisan optimize:clear` | Limpiar cachés de Laravel. |
-| `php artisan test` | Ejecutar las pruebas automatizadas. |
+| `composer test` | Ejecutar PHPUnit y las pruebas automatizadas. |
 
 ## Estructura de base de datos y migraciones
 
