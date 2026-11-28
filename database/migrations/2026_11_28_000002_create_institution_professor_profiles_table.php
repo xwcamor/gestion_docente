@@ -17,7 +17,7 @@ return new class extends Migration
             $table->foreignId('professor_id')
                 ->constrained('professors')
                 ->cascadeOnDelete();
-            $table->string('institutional_id', 80)->nullable();
+            $table->string('institutional_id', 255)->nullable();
             $table->string('school', 255)->nullable();
             $table->string('career', 255)->nullable();
             $table->timestamps();
