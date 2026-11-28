@@ -45,4 +45,4 @@ jobs:
             | xargs -0 -n1 php -l
 
       - name: Run automated tests
-        run: php artisan test --no-interaction
+        run: ./vendor/bin/phpunit --no-coverage
