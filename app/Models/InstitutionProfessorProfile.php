@@ -26,7 +26,7 @@ class InstitutionProfessorProfile extends Model
     public function setInstitutionalIdAttribute($value): void
     {
         $this->attributes['institutional_id'] = filled($value)
-            ? trim((string) $value)
+            ? mb_strtoupper(trim((string) $value))
             : null;
     }
 
