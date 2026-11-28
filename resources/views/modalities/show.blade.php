@@ -184,25 +184,6 @@
 </div>
 </details>
 
-<details class="card modality-section" id="students">
-    <summary class="modality-section-summary">
-        <span class="modality-section-icon"><x-icon name="users" /></span>
-        <span class="modality-section-title">
-            <strong>Padrón de alumnos</strong>
-            <small>Lista compartida del grupo; matrícula y notas independientes por curso</small>
-        </span>
-        <span class="modality-section-count">{{ $enrollmentsCount }} matriculados</span>
-        <x-section-status :status="$studentsStatus" />
-        <x-icon name="chevron-right" class="modality-section-chevron" />
-    </summary>
-    <div class="modality-section-body">
-    <p class="help mt-16">Para agregar o actualizar estudiantes, abre el padrón del grupo. El sistema crea las matrículas que falten sin copiar calificaciones entre cursos.</p>
-    <div class="actions mt-16">
-        <a class="btn" href="{{ route('groups.show', $assignment->group) }}#group-roster"><x-icon name="users" /> Administrar padrón del grupo</a>
-    </div>
-</div>
-</details>
-
 <details class="card modality-section" id="documents">
     <summary class="modality-section-summary">
         <span class="modality-section-icon"><x-icon name="file-spreadsheet" /></span>
@@ -215,17 +196,14 @@
         <x-icon name="chevron-right" class="modality-section-chevron" />
     </summary>
     <div class="modality-section-body">
-        <div class="modality-section-toolbar">
-            <a class="btn btn-secondary btn-sm" href="{{ route('evaluations.index', $modality) }}"><x-icon name="arrow-right" /> Evaluaciones y notas</a>
-        </div>
         @if(!$hasCurriculumTopics)
             <div class="alert alert-info document-curriculum-requirement" id="document-curriculum-requirement">
-                Importa la malla curricular con sus temas semanales para habilitar el <strong>Plan de sesión</strong> y el <strong>Control de avance</strong>. El Formato de evaluación sigue disponible.
+                Importa el PDF de contenidos curriculares para habilitar el <strong>Plan de sesión</strong> y el <strong>Control de avance</strong>.
                 <a href="{{ route('curricula.show', $modality->assignment) }}"><x-icon name="book-open" size="12" /> Abrir programación curricular</a>
             </div>
         @endif
     <div class="document-generator-list">
-        @foreach(['plan'=>'Plan de sesión','registro'=>'Control de avance','evaluacion'=>'Formato de evaluación'] as $type=>$label)
+        @foreach(['plan'=>'Plan de sesión','registro'=>'Control de avance'] as $type=>$label)
             @if(in_array($type, ['plan', 'registro'], true) && !$hasCurriculumTopics)
                 <div class="document-generator-row">
                     <span><strong>{{ $label }}</strong><small>Disponible al importar los temas de la malla curricular</small></span>
