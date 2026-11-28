@@ -194,7 +194,7 @@ Las pruebas `InstitutionTenantScopeTest` verifican tres comportamientos de la ca
 La migración `2026_11_28_000002_create_institution_professor_profiles_table.php` añade `institution_professor_profiles`, relacionada con el registro `professors` histórico y con la institución. Existe una ficha por cada combinación `institution_id + professor_id`.
 
 - La tabla mantiene el ID institucional, la escuela y la carrera de cada docente por institución.
-- La migración copia estos valores de la tabla `professors` para todas las membresías existentes. No cambia `professor_id`, ciclos, grupos ni documentos.
+- La migración copia estos valores de la tabla `professors` únicamente a la institución activa original (la instalación legacy de un solo tenant). No replica esos valores en otras membresías ni cambia `professor_id`, ciclos, grupos o documentos.
 - `professors` se mantiene como identidad docente estable para no romper las claves foráneas históricas. El nombre completo acompaña a la cuenta global.
 - Los accesores de `Professor` resuelven `institutional_id`, `school` y `career` desde la ficha del tenant seleccionado. Cuando una solicitud autenticada no tiene una ficha institucional, no se muestran como respaldo los valores globales antiguos.
 - **Mi perfil** guarda los datos personales y de acceso en `users`; el ID institucional, escuela y carrera se guardan solo en la ficha de la institución activa.
