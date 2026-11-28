@@ -50,6 +50,26 @@ class AppServiceProvider extends ServiceProvider
         View::composer('layouts.app', function ($view) {
             $branding = SystemSetting::branding();
             $user = auth()->user();
+
+            // Tenant branding is an optional override. Keep the global
+            // application identity as fallback for legacy installations and
+            // for platform pages opened without a selected tenant.
+            if ($user) {
+                try {
+                    $institution = app(CurrentInstitution::class)->get();
+                    $tenantBranding = data_get($institution->settings, 'branding', []);
+
+                    foreach (['name', 'short_name', 'subtitle', 'primary_color', 'primary_hover'] as $key) {
+                        if (filled($tenantBranding[$key] ?? null)) {
+                            $branding[$key] = $tenantBranding[$key];
+                        }
+                    }
+                } catch (\\Throwable) {
+                    // A platform administrator may enter the platform area
+                    // without selecting a tenant. Global branding is safe here.
+                }
+            }
+
             $personalAccent = $user?->accent_color;
 
             $view->with('appBranding', $branding);
