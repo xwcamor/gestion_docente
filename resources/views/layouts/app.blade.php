@@ -914,6 +914,9 @@
                 @if(auth()->user()->isAdmin())
                     <a class="top-account-item" href="{{ route('admin.professors.index') }}"><x-icon name="users-round" size="16" /> Gestión de cuentas</a>
                 @endif
+                @if(auth()->user()->isPlatformAdmin())
+                    <a class="top-account-item" href="{{ route('platform.institutions.index') }}"><x-icon name="shield-check" size="16" /> Administrar plataforma</a>
+                @endif
                 <button class="top-account-item" type="button" data-modal-open="workflow-help-dialog"><x-icon name="circle-help" size="16" /> Ayuda rápida</button>
                 <div class="top-account-divider"></div>
                 <form method="POST" action="{{ route('logout') }}">
