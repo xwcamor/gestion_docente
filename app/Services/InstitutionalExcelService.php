@@ -343,6 +343,16 @@ class InstitutionalExcelService
         $isTall = $modality->modality === 'TALL';
         $title = $isTall ? 'PLAN DE SESIÓN - PRÁCTICA DE TALLER' : 'PLAN DE SESIÓN - CONOCIMIENTOS TECNOLÓGICOS';
 
+        // Match the identification used in the institutional session-plan PDF.
+        $periodCode = preg_match('/^20\\d{4}$/', (string) $cycle->cycle_code)
+            ? (string) $cycle->cycle_code
+            : sprintf('%d%02d', (int) $cycle->academic_year, (int) $cycle->cycle_code);
+        $modalityCode = $isTall ? 'TAL' : 'TEC';
+        $courseIdentifier = $periodCode.'-'.($course->code ?? '').'-'.$modalityCode
+            .(filled($modality->nrc) ? '-NRC_'.trim((string) $modality->nrc) : '');
+        $instructor = auth()->user();
+        $instructorName = $instructor?->professor?->full_name ?: $instructor?->name;
+
         $sheet->setTitle($this->safeSheetTitle($date?->format('d-m-Y') ?? 'Plan de Sesion'));
         $sheet->setShowGridlines(false);
         $sheet->mergeCells('A1:B1');
@@ -356,13 +366,13 @@ class InstitutionalExcelService
         $sheet->mergeCells('A6:G6'); $sheet->mergeCells('H6:N6');
         $sheet->mergeCells('A7:N7'); $sheet->mergeCells('A8:N8'); $sheet->mergeCells('A9:N9');
 
-        $this->setText($sheet, 'A4', 'DIRECCIÓN ZONAL: '.($curriculum?->professional_school ?: ''));
+        $this->setText($sheet, 'A4', 'DIRECCIÓN ZONAL: '.SystemSetting::valueFor('zonal_name', 'Independencia (Sede Central)'));
         $this->setText($sheet, 'H4', 'CFP/UCP/Escuela: '.(SystemSetting::valueFor('school_label', 'ETI') ?? 'ETI'));
-        $this->setText($sheet, 'A5', 'INSTRUCTOR / FACILITADOR: '.auth()->user()?->name);
+        $this->setText($sheet, 'A5', 'INSTRUCTOR / FACILITADOR: '.$instructorName);
         $this->setText($sheet, 'H5', 'FECHA: '.($date?->format('d/m/Y') ?? 'Por programar'));
         $this->setText($sheet, 'A6', 'CARRERA: '.($curriculum?->career ?: ($course->career ?? '')));
-        $this->setText($sheet, 'H6', 'MÓDULO: '.($curriculum?->module_code ?: ($curriculum?->module_name ?? '')));
-        $this->setText($sheet, 'A7', 'MATERIA / CURSO: '.$course->name.' ('.($course->code ?? '').' / '.$modality->modality.' / NRC '.($modality->nrc ?? '').')');
+        $this->setText($sheet, 'H6', 'MÓDULO: '.($curriculum?->semester ?: ($modality->semester ?? '')));
+        $this->setText($sheet, 'A7', 'MATERIA / CURSO: '.$course->name.' ('.$courseIdentifier.')');
 
         $taskTitle = $task
             ? trim(($task->task_code ? $task->task_code.': ' : '').$task->title)
