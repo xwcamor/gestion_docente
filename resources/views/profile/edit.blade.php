@@ -10,7 +10,7 @@
     <div>
         <p class="eyebrow">Cuenta personal</p>
         <h1>Mi perfil</h1>
-        <p class="subhead">Administra tus datos personales, institucionales y la seguridad de tu acceso.</p>
+        <p class="subhead">Administra tu cuenta personal y tu ficha docente en {{ $institution->name }}.</p>
     </div>
     <span class="badge {{ $profileActive ? 'badge-green' : 'badge-red' }}">{{ $profileActive ? 'Cuenta activa' : 'Cuenta inactiva' }}</span>
 </div>
@@ -21,7 +21,7 @@
             <div class="profile-avatar">{{ $profileInitial }}</div>
             <div>
                 <h2>Información del perfil</h2>
-                <p class="card-description">Estos datos identifican tu cuenta y tu asignación docente.</p>
+                <p class="card-description">El nombre y el correo son de tu cuenta. El ID, escuela y carrera pertenecen a esta institución.</p>
             </div>
         </div>
 
@@ -81,7 +81,7 @@
             </details>
 
             <div class="profile-form-footer">
-                <p>Los cambios se aplican a tu cuenta y a tu ficha docente.</p>
+                <p>Los datos institucionales se guardan solo en {{ $institution->name }}.</p>
                 <button class="btn" type="submit"><x-icon name="check" size="15" /> Guardar cambios</button>
             </div>
         </form>
