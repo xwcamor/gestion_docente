@@ -194,7 +194,7 @@ class CalendarService
                 }
                 $session->save();
             }
-            foreach ($existingSessions as $session) {
+            foreach ($existingSessions->flatten(1) as $session) {
                 $key = ($session->modality_schedule_id ?? 0).'|'.$session->session_date->toDateString();
                 if (!isset($activeKeys[$key]) && $session->status !== 'cancelled') {
                     $session->update(['status' => 'cancelled', 'system_note' => 'Fuera del calendario recalculado; contenido conservado.']);
