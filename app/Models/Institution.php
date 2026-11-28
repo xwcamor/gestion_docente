@@ -12,6 +12,7 @@ class Institution extends Model
     protected function casts(): array { return ['settings' => 'array']; }
 
     public function memberships(): HasMany { return $this->hasMany(InstitutionMembership::class); }
+    public function professorProfiles(): HasMany { return $this->hasMany(InstitutionProfessorProfile::class); }
     public function units(): HasMany { return $this->hasMany(InstitutionUnit::class); }
     public function programs(): HasMany { return $this->hasMany(AcademicProgram::class); }
     public function periodTypes(): HasMany { return $this->hasMany(InstitutionPeriodType::class); }
