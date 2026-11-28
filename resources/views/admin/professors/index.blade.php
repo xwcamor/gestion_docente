@@ -92,7 +92,7 @@
                     <button class="btn btn-secondary btn-sm" type="button" data-modal-open="account-edit-dialog" data-edit-account
                         data-user-id="{{ $account->id }}"
                         data-update-url="{{ route('admin.professors.update', $account) }}"
-                        data-full-name="{{ $profile?->full_name ?? $account->name }}"
+                        data-full-name="{{ $account->name }}"
                         data-email="{{ $account->email }}"
                         data-institutional-id="{{ $profile?->institutional_id }}"
                         data-school="{{ $profile?->school }}"
