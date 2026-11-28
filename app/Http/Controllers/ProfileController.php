@@ -47,7 +47,7 @@ class ProfileController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            'institutional_id' => ['nullable', 'string', 'max:80', $institutionalIdRule],
+            'institutional_id' => ['nullable', 'string', 'max:255', $institutionalIdRule],
             'school' => ['nullable', 'string', 'max:255'],
             'career' => ['nullable', 'string', 'max:255'],
             'current_password' => ['nullable', 'required_with:password', 'current_password'],
