@@ -7,6 +7,7 @@ use App\Models\AcademicProgramVersion;
 use App\Models\Institution;
 use App\Models\InstitutionPeriodType;
 use App\Models\InstitutionUnit;
+use App\Models\SystemSetting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -58,7 +59,8 @@ class InstitutionConfigurationController extends Controller
             'periodTypes',
             'programs',
             'durationOptions',
-            'semesterWeeks'
+            'semesterWeeks',
+            'branding'
         ));
     }
 
