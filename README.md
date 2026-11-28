@@ -152,7 +152,7 @@ php artisan gestion:plataforma-admin correo-del-administrador@dominio.com --revo
 
 El último administrador de plataforma no puede ser revocado. Luego cierra sesión y vuelve a entrar: en el menú de cuenta aparecerá **Administrar plataforma**.
 
-Desde ese módulo se puede crear una institución, actualizar su identidad, activarla o suspenderla y vincular cuentas existentes como docentes o administradores institucionales. Las membresías admiten fechas de inicio y fin; suspender una membresía conserva el historial y no elimina la cuenta. La plataforma impide suspender la última institución activa o dejar una institución sin administrador activo.
+Desde ese módulo se puede crear una institución, actualizar su identidad, activarla o suspenderla, crear cuentas docentes/administradoras nuevas y vincular cuentas existentes. Las membresías admiten fechas de inicio y fin; suspender una membresía conserva el historial y no elimina la cuenta. Las cuentas nuevas reciben una contraseña inicial definida por el administrador; esta versión no envía invitaciones por correo, por lo que la contraseña debe entregarse al usuario por un canal seguro. La plataforma impide suspender la última institución activa o dejar una institución sin administrador activo.
 
 **Límite actual:** la vinculación reutiliza cuentas con perfil docente existente. Los atributos del perfil docente (ID institucional, escuela y carrera) todavía son globales; no deben editarse desde una institución cuando esa cuenta también pertenezca a otra. La administración de plataforma ya está implementada, pero la verificación con dos tenants y las pruebas completas de aislamiento siguen pendientes. No habilites una segunda institución para operación real hasta completar esa validación.
 
