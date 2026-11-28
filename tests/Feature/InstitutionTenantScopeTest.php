@@ -57,7 +57,7 @@ class InstitutionTenantScopeTest extends TestCase
             $table->id();
             $table->unsignedBigInteger('institution_id');
             $table->unsignedBigInteger('professor_id');
-            $table->string('institutional_id', 80)->nullable();
+            $table->string('institutional_id', 255)->nullable();
             $table->string('school')->nullable();
             $table->string('career')->nullable();
             $table->timestamps();
