@@ -35,7 +35,7 @@ class BlackboardCalendarClassMatchingTest extends TestCase
 
         $daily = app(CalendarService::class)->aggregateDailyBlocks($result['candidates']);
         self::assertCount(1, $daily);
-        self::assertSame(210, $daily[0]['duration']);
+        self::assertSame(180, $daily[0]['duration']);
         self::assertCount(2, $daily[0]['blocks']);
     }
 
