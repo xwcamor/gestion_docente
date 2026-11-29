@@ -438,6 +438,36 @@ JSON;
     {
         $payload = $this->validatePayload($payload);
         $meta = $payload['metadata'];
+
+        $sourceHash = $source['sha256'] ?? null;
+        if ($sourceHash) {
+            $existing = Curriculum::query()
+                ->where('course_id', $assignment->course_id)
+                ->where('source_sha256', $sourceHash)
+                ->first();
+
+            if ($existing) {
+                return DB::transaction(function () use ($assignment, $existing) {
+                    Curriculum::query()
+                        ->where('course_id', $assignment->course_id)
+                        ->whereKeyNot($existing->id)
+                        ->update(['is_active' => false]);
+
+                    $existing->update([
+                        'is_active' => true,
+                        'status' => 'imported',
+                    ]);
+
+                    $assignment->update(['curriculum_id' => $existing->id]);
+                    CourseModality::query()
+                        ->where('course_assignment_id', $assignment->id)
+                        ->update(['curriculum_start_week' => 1]);
+
+                    return $existing->load(['tasks.operations', 'weeks.task', 'weeks.contentItems']);
+                });
+            }
+        }
+
         return DB::transaction(function () use ($assignment, $payload, $meta, $source, $userId) {
             $course = $assignment->course;
             $professorId = $assignment->group->professor_id;
