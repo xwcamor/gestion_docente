@@ -7,6 +7,8 @@ use App\Models\Cycle;
 use App\Models\CourseModality;
 use App\Models\TeachingGroup;
 use App\Services\CourseDistributionImportService;
+use App\Services\WorkloadDistributionImportService;
+use App\Services\BlackboardIcsImportService;
 use App\Services\CalendarService;
 use App\Services\GroupStarterCourseService;
 use Illuminate\Http\Request;
@@ -249,23 +251,64 @@ class CourseDistributionImportController extends Controller
         ]);
     }
 
-    public function preview(Request $request, CourseDistributionImportService $importer)
-    {
+    public function preview(
+        Request $request,
+        CourseDistributionImportService $importer,
+        WorkloadDistributionImportService $visualImporter,
+        BlackboardIcsImportService $blackboard
+    ) {
         $request->validate([
-            'file' => 'required|file|mimes:xlsx,xls|max:15360',
+            'file' => 'required|file|mimes:xlsx,xls,pdf,png,jpg,jpeg,webp|max:25600',
+            'blackboard_ics' => 'nullable|file|mimes:ics,txt|max:10240',
         ], [
-            'file.mimes' => 'Sube un Excel .xlsx o .xls.',
-            'file.max' => 'El Excel no debe superar los 15 MB.',
+            'file.mimes' => 'Sube un Excel, PDF, PNG, JPG o WEBP.',
+            'file.max' => 'La distribución no debe superar los 25 MB.',
+            'blackboard_ics.mimes' => 'El calendario de Blackboard debe ser un archivo .ics.',
+            'blackboard_ics.max' => 'El calendario no debe superar los 10 MB.',
         ]);
 
-        $data = $importer->parse($request->file('file'));
+        $file = $request->file('file');
+        $extension = strtolower($file->getClientOriginalExtension());
+
+        if (in_array($extension, ['xlsx', 'xls'], true)) {
+            $data = $importer->parse($file);
+            $data['source_kind'] = 'excel';
+            $data['group_names'] = [];
+        } else {
+            $data = $visualImporter->analyze($file);
+        }
+
         if (empty($data['has_complete_period'])) {
             throw ValidationException::withMessages([
-                'file' => 'El Excel debe contener al menos un rango completo en FECHA TEC o FECHA TALLER. También se acepta FECHA única en archivos anteriores.',
+                'file' => 'La distribución debe incluir el periodo y un rango de fechas válido.',
             ]);
         }
 
+        $data['blackboard_calendar'] = [];
+        $data['calendar_warnings'] = [];
+
+        if ($request->hasFile('blackboard_ics')) {
+            $calendarText = file_get_contents($request->file('blackboard_ics')->getRealPath());
+            if (!is_string($calendarText) || trim($calendarText) === '') {
+                throw ValidationException::withMessages([
+                    'blackboard_ics' => 'No se pudo leer el archivo de calendario.',
+                ]);
+            }
+
+            $calendar = $blackboard->parse(
+                $calendarText,
+                $data['start_date'],
+                $data['end_date'],
+                auth()->user()->institution?->timezone ?? config('app.timezone', 'America/Lima')
+            );
+
+            $data['blackboard_calendar'] = $calendar['events'];
+            $data['calendar_warnings'] = $calendar['warnings'];
+            $data['blackboard_filename'] = $request->file('blackboard_ics')->getClientOriginalName();
+        }
+
         session(['distribution_import.preview' => $data]);
+
         return view('distribution.preview', ['data' => $data]);
     }
 
@@ -281,21 +324,30 @@ class CourseDistributionImportController extends Controller
         }
 
         $validated = $request->validate([
-            'group_name' => 'required|string|max:100',
+            'group_name' => 'nullable|string|max:100',
         ]);
+        $defaultGroupName = trim((string) (
+            $validated['group_name']
+            ?? ($data['group_names'][0] ?? 'Grupo principal')
+        ));
+        if ($defaultGroupName === '') {
+            $defaultGroupName = 'Grupo principal';
+        }
 
         $professor = auth()->user()->professor;
         $calendarModalityIds = [];
         $scheduleBlocksImported = 0;
         $modalitiesWithExistingSchedules = 0;
+        $groupNamesImported = [];
 
         $cycle = DB::transaction(function () use (
             $data,
-            $validated,
+            $defaultGroupName,
             $professor,
             &$calendarModalityIds,
             &$scheduleBlocksImported,
             &$modalitiesWithExistingSchedules,
+            &$groupNamesImported,
             $starterCourses
         ) {
             $cycle = Cycle::firstOrCreate(
@@ -309,12 +361,21 @@ class CourseDistributionImportController extends Controller
             // un ciclo sin grupos durante una eliminación concurrente.
             Cycle::query()->whereKey($cycle->id)->lockForUpdate()->firstOrFail();
 
-            $group = TeachingGroup::firstOrCreate(
-                ['cycle_id' => $cycle->id, 'professor_id' => $professor->id, 'name' => $validated['group_name']],
-                ['assigned_at' => now()->toDateString(), 'notes' => 'Creado mediante importación de las hojas Cursos y Horarios.']
-            );
+            $groupsByName = [];
 
             foreach ($data['rows'] as $row) {
+                $groupName = mb_strtoupper(trim((string) ($row['group_name'] ?? $defaultGroupName)));
+                if ($groupName === '') $groupName = $defaultGroupName;
+                $groupKey = mb_strtolower($groupName);
+
+                if (!isset($groupsByName[$groupKey])) {
+                    $groupsByName[$groupKey] = TeachingGroup::firstOrCreate(
+                        ['cycle_id' => $cycle->id, 'professor_id' => $professor->id, 'name' => $groupName],
+                        ['assigned_at' => now()->toDateString(), 'notes' => 'Creado mediante importación de distribución de carga y calendario.']
+                    );
+                }
+                $group = $groupsByName[$groupKey];
+
                 $course = Course::firstOrCreate(
                     ['professor_id' => $professor->id, 'code' => $row['code']],
                     ['name' => $row['name']]
@@ -386,9 +447,15 @@ class CourseDistributionImportController extends Controller
                 }
             }
 
-            // Los cursos del Excel cuentan como cursos iniciales. Solo se crea
-            // el provisional cuando el grupo quedó sin ninguna asignación.
-            $starterCourses->ensure($group);
+            foreach ($groupsByName as $group) {
+                // Los cursos importados cuentan como cursos iniciales.
+                $starterCourses->ensure($group);
+            }
+
+            $groupNamesImported = array_values(array_map(
+                fn ($group) => $group->name,
+                $groupsByName
+            ));
 
             return $cycle;
         });
@@ -407,7 +474,7 @@ class CourseDistributionImportController extends Controller
 
         session()->forget('distribution_import.preview');
 
-        $message = 'Importación confirmada: ciclo, grupo, cursos, NRC y fechas registrados.';
+        $message = 'Importación confirmada: ciclo, '.count($groupNamesImported).' grupos, cursos, NRC y fechas registrados.';
         if ($scheduleBlocksImported > 0) {
             $message .= " También se importaron {$scheduleBlocksImported} bloques horarios.";
             if ($calendarRebuilt > 0) {
