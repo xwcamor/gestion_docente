@@ -944,7 +944,7 @@
                     <x-icon name="house" /><span>Inicio</span>
                 </a>
                 <a class="nav-link {{ request()->routeIs('cycles.*','groups.*','assignments.*','modalities.*','evaluations.*','curricula.*','students.*','documents.*','distribution.*') ? 'active' : '' }}" href="{{ route('cycles.index') }}" title="Cargas laborales">
-                    <x-icon name="git-branch" /><span>Cargas laborales</span>
+                    <x-icon name="git-branch" /><span>Mis periodos</span>
                 </a>
                 <a class="nav-link {{ request()->routeIs('holidays.*') ? 'active' : '' }}" href="{{ route('holidays.index') }}" title="Feriados">
                     <x-icon name="calendar-range" /><span>Feriados</span>
