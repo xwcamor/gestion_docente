@@ -473,7 +473,7 @@ El JSON debe seguir esta estructura:
   "instructor_name": "NOMBRE",
   "groups": [
     {
-      "name": "GRUPO 1",
+      "name": "GRUPO PRINCIPAL",
       "courses": [
         {
           "name": "NOMBRE DEL CURSO",
