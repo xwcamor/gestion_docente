@@ -122,6 +122,14 @@
         preview.replaceChildren();
     };
 
+    const rejectFile = message => {
+        input.value = '';
+        releasePreview();
+        selected.hidden = true;
+        dropzone.hidden = false;
+        showError(message);
+    };
+
     const resetUpload = () => {
         input.value = '';
         releasePreview();
@@ -136,13 +144,11 @@
         if (!file) return;
         const extension = extensionOf(file);
         if (!allowedExtensions.includes(extension)) {
-            input.value = '';
-            showError('Elige una imagen, PDF o archivo Excel compatible.');
+            rejectFile('Elige una imagen, PDF o archivo Excel compatible.');
             return;
         }
         if (file.size > maxBytes) {
-            input.value = '';
-            showError('El archivo supera el límite de 25 MB.');
+            rejectFile('El archivo supera el límite de 25 MB.');
             return;
         }
 
@@ -151,7 +157,7 @@
             transfer.items.add(file);
             input.files = transfer.files;
         } catch (_) {
-            showError('Tu navegador no permitió adjuntar esta captura. Usa el botón para seleccionar el archivo.');
+            rejectFile('Tu navegador no permitió adjuntar esta captura. Usa el botón para seleccionar el archivo.');
             return;
         }
 
