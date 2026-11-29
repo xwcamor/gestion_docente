@@ -90,7 +90,6 @@ class CourseDistributionImportService
                 continue;
             }
 
-            $period = $this->parsePeriod($dateText);
             $identity = $code ?: ($tecBlock ?: ($tallCode ?: $tallBlock));
             if ($identity === '') {
                 $errors[] = "Fila {$rowNumber}: falta CODIGO y también los bloques TEC/TALL para identificar el curso.";
@@ -217,7 +216,10 @@ class CourseDistributionImportService
             }
         }
 
-        $required = ['codigo', 'modalidad', 'nrc', 'dia', 'desde', 'hasta', 'tipo', 'ambiente'];
+        $required = ['codigo', 'modalidad', 'nrc', 'dia', 'desde', 'hasta'];
+        $blockHeader = isset($headers['bloque horario'])
+            ? 'bloque horario'
+            : (isset($headers['tipo de bloque']) ? 'tipo de bloque' : null);
         $missing = array_values(array_filter($required, fn ($header) => !isset($headers[$header])));
         if ($missing) {
             $warnings[] = 'La pestaña Horarios existe, pero no tiene las columnas requeridas: '.implode(', ', $missing).'. No se importaron horarios.';
@@ -250,6 +252,12 @@ class CourseDistributionImportService
             $dayText = $this->normalize($value('dia'));
             $startTime = $this->parseTime($value('desde'));
             $endTime = $this->parseTime($value('hasta'));
+            $blockTypeText = $blockHeader ? strtoupper($this->normalize($value($blockHeader))) : 'CLASS';
+            $blockType = match ($blockTypeText) {
+                'ASYNC', 'ASINCRONICA', 'ASINCRONICO', 'HORAS ASINCRONICAS', 'VIRTUAL ASINCRONICA' => 'ASYNC',
+                '', 'CLASS', 'CLASE', 'SINCRONICA', 'SINCRONICO', 'CLASE SINCRONICA' => 'CLASS',
+                default => null,
+            };
             $instructionText = $this->normalize($value('tipo'));
             $classroom = $value('ambiente');
             $intervalText = $value('intervalo semanas');
@@ -311,13 +319,19 @@ class CourseDistributionImportService
                 continue;
             }
 
+            if ($blockType === null) {
+                $errors[] = "Hoja Horarios, fila {$rowNumber}: BLOQUE HORARIO debe ser CLASE o ASINCRONICA.";
+                continue;
+            }
+
             $instructionType = match ($instructionText) {
                 'TEORIA', 'THEORY' => 'THEORY',
                 'TALLER', 'PRACTICA', 'PRACTICA DE TALLER', 'LAB', 'LABORATORIO' => 'LAB',
                 default => null,
             };
-            if (!$instructionType) {
-                $errors[] = "Hoja Horarios, fila {$rowNumber}: TIPO debe ser TEORIA o TALLER/PRACTICA.";
+
+            if ($blockType === 'CLASS' && !$instructionType) {
+                $errors[] = "Hoja Horarios, fila {$rowNumber}: TIPO debe ser TEORIA o TALLER/PRACTICA para una clase síncrona.";
                 continue;
             }
 
@@ -325,9 +339,9 @@ class CourseDistributionImportService
                 'day_of_week' => $dayMap[$dayText],
                 'start_time' => $startTime,
                 'end_time' => $endTime,
-                'classroom' => $classroom !== '' ? $classroom : null,
-                'instruction_type' => $instructionType,
-                'block_type' => 'CLASS',
+                'classroom' => $blockType === 'CLASS' && $classroom !== '' ? $classroom : null,
+                'instruction_type' => $instructionType ?: 'THEORY',
+                'block_type' => $blockType,
                 'repeat_interval_weeks' => $repeatIntervalWeeks,
                 'nrc' => $expectedNrc ?: $nrc,
             ];
