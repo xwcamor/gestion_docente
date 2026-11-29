@@ -3,21 +3,20 @@
 @section('content')
 <div class="page-head">
     <div>
-        <p class="eyebrow">Programación docente</p>
-        <h1>Ciclos académicos</h1>
-        <p class="subhead">Administra tus ciclos, grupos y cursos.</p>
+        <p class="eyebrow">Espacio del tutor</p>
+        <h1>Mis periodos</h1>
+        <p class="subhead">Importa tu carga horaria y organiza automáticamente grupos, cursos, calendarios y documentos.</p>
     </div>
     <div class="actions">
-        <button class="btn btn-secondary" type="button" data-modal-open="cycle-create-dialog"><x-icon name="plus" /> Crear ciclo</button>
-        <a class="btn" href="{{ route('distribution.create') }}"><x-icon name="file-up" /> Importar distribución</a>
+        <a class="btn" href="{{ route('distribution.create') }}"><x-icon name="upload-cloud" /> Preparar periodo</a>
     </div>
 </div>
 
 <section class="card cycle-directory-card">
     <div class="card-head">
         <div>
-            <h2>Mis ciclos</h2>
-            <p class="card-description">Cada ciclo tiene su propio explorador de carga laboral. Abre el árbol solo cuando necesites trabajar con sus grupos y cursos.</p>
+            <h2>Periodos importados</h2>
+            <p class="card-description">Cada periodo organiza sus grupos, cursos y modalidades en un árbol. La carga de datos comienza desde los archivos que recibes.</p>
         </div>
         <span class="badge badge-blue">{{ $cycles->total() }} ciclos</span>
     </div>
