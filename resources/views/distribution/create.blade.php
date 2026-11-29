@@ -18,6 +18,12 @@
         @error('file')<p class="field-error">{{ $message }}</p>@enderror
         <p class="help">La imagen/PDF se analiza automáticamente con IA. Para usar un Excel, la hoja Horarios admite BLOQUE HORARIO = CLASE o ASINCRONICA.</p>
         <div class="form-field mt-16">
+            <label for="blackboard_screenshot">Captura de cursos de Blackboard <span class="muted">opcional</span></label>
+            <input class="field" type="file" id="blackboard_screenshot" name="blackboard_screenshot" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp">
+            @error('blackboard_screenshot')<p class="field-error">{{ $message }}</p>@enderror
+            <p class="help">Sirve para reconocer nombres, códigos, NRC y secciones cuando la distribución usa abreviaturas.</p>
+        </div>
+        <div class="form-field mt-16">
             <label for="blackboard_ics">Calendario de Blackboard (.ics) <span class="muted">opcional</span></label>
             <input class="field" type="file" id="blackboard_ics" name="blackboard_ics" accept=".ics,text/calendar,text/plain">
             @error('blackboard_ics')<p class="field-error">{{ $message }}</p>@enderror
