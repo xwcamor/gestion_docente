@@ -91,9 +91,12 @@ class WorkloadDistributionImportService
         $flatCourses = $payload['courses'] ?? $payload['rows'] ?? [];
         if ((!is_array($groups) || !$groups) && is_array($flatCourses) && $flatCourses) {
             $groups = [[
-                'name' => $payload['group_name'] ?? 'GRUPO PRINCIPAL',
+                'name' => $payload['group_name'] ?? '',
                 'courses' => $flatCourses,
             ]];
+        }
+        if (!is_array($groups)) {
+            $groups = [];
         }
 
         if (!$year || $year < 2000 || $year > 2100 || strlen($cycle) !== 2) {
@@ -504,7 +507,7 @@ Reglas:
 - start_time/end_time en 24 horas HH:MM, intervalos de 15 minutos.
 - repeat_interval_weeks: usa 1 si la fuente no muestra otra frecuencia.
 - Si la tabla muestra horarios para varios grupos, mantenlos separados y no asignes un curso a otro grupo sin evidencia.
-- Si el nombre del grupo no se distingue, usa "GRUPO PENDIENTE N" y explica la ambigüedad en warnings.
+- Si el nombre del grupo no se distingue, usa "GRUPO PRINCIPAL" y explica que es un contenedor provisional en warnings.
 - No trates un espacio vacío como asincrónico.
 - Si no se puede identificar una relación curso/modalidad/horario, omítela y adviértelo.
 - Si solo hay un bloque de horarios y no existe nombre de grupo visible, usa el único grupo provisional GRUPO PRINCIPAL.
