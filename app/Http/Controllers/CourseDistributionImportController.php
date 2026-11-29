@@ -542,8 +542,27 @@ class CourseDistributionImportController extends Controller
         $calendarWarnings = [];
         foreach (array_unique($calendarModalityIds) as $modalityId) {
             try {
-                $calendar->rebuild(CourseModality::findOrFail($modalityId));
-                $calendarRebuilt++;
+                $modality = CourseModality::findOrFail($modalityId);
+
+                if (!empty($data['blackboard_filename'])) {
+                    $result = $calendar->rebuildFromBlackboardEvents(
+                        $modality,
+                        $data['blackboard_calendar'] ?? []
+                    );
+
+                    if ($result['scheduled'] > 0) {
+                        $calendarRebuilt++;
+                    } else {
+                        $calendarWarnings[] = 'No hubo eventos Blackboard que coincidieran exactamente con los tramos síncronos de una modalidad. Se conservó su calendario anterior; revisa NRC y horas.';
+                    }
+
+                    if (($result['time_conflicts'] ?? 0) > 0) {
+                        $calendarWarnings[] = 'Algunos eventos de Blackboard no coincidieron exactamente con los horarios importados y no se convirtieron en sesiones.';
+                    }
+                } else {
+                    $calendar->rebuild($modality);
+                    $calendarRebuilt++;
+                }
             } catch (\Throwable $exception) {
                 report($exception);
                 $calendarWarnings[] = 'No se pudo calcular automáticamente el calendario de una modalidad. Revisa su horario y usa «Recalcular calendario».';
