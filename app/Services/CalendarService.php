@@ -279,7 +279,11 @@ class CalendarService
             }
 
             $date = (string) ($event['date'] ?? '');
-            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+            if (
+                !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)
+                || $date < $modality->start_date->toDateString()
+                || $date > $modality->end_date->toDateString()
+            ) {
                 $timeConflicts++;
                 continue;
             }
@@ -298,18 +302,16 @@ class CalendarService
         }
 
         if (!$candidates) {
-            $cancelled = $this->clearScheduledClasses(
-                $modality,
-                'No se encontraron eventos Blackboard que coincidan con los bloques síncronos de esta modalidad. Las horas asincrónicas no generan sesiones.'
-            );
-
+            // No destructive change when the feed cannot be matched. Keep the
+            // previous calendar until the tutor supplies a recognizable export.
             return [
                 'scheduled' => 0,
                 'class_hours_in_range' => 0,
                 'ignored_async' => $ignoredAsync,
                 'ignored_unmatched' => $ignoredUnmatched,
                 'time_conflicts' => $timeConflicts,
-                'cancelled' => $cancelled,
+                'cancelled' => 0,
+                'preserved_previous_calendar' => true,
             ];
         }
 
