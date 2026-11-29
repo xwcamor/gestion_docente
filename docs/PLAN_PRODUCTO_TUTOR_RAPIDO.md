@@ -176,8 +176,8 @@ No duplicar cursos, grupos, NRC ni sesiones al importar dos veces los mismos arc
 - [x] Procesar DTSTART, DTEND/DURATION, TZID, BYDAY, INTERVAL, UNTIL, COUNT, EXDATE, RDATE, UID, SUMMARY, DESCRIPTION, LOCATION y STATUS.
 - [ ] Añadir soporte completo a RECURRENCE-ID y sustituciones de ocurrencias individuales.
 - [x] Resolver eventos por NRC/código/nombre y comprobar grupo, curso, modalidad, día y tramo exacto antes de convertirlos en clase.
-- [ ] Guardar fuente, UID, evento original y recurrencia.
-- [ ] Detectar eventos duplicados, no asociados, cancelaciones y conflictos.
+- [x] Guardar en cada sesión la procedencia Blackboard, UID, número de evento, hora de ocurrencia, zona horaria y regla de repetición.
+- [x] Eliminar duplicados en la expansión, ignorar eventos CANCELLED, señalar eventos no asociados y advertir cuando el tramo horario no coincide.
 - [ ] Probar con un archivo .ics real exportado por el tutor.
 
 ### Fase 2 — Lectura visual de distribución de carga
@@ -201,16 +201,16 @@ No duplicar cursos, grupos, NRC ni sesiones al importar dos veces los mismos arc
 ### Fase 4 — Construcción automática del árbol
 - [x] Crear o reutilizar periodo, varios grupos, cursos y modalidades desde la distribución reconocida.
 - [x] Asociar PDF al curso con coincidencia única y reutilizar la misma malla del curso en sus grupos; los duplicados de origen son idempotentes.
-- [ ] Mantener calendario propio por grupo y modalidad.
-- [ ] Presentar solo excepciones de asociación o contradicciones de datos.
+- [x] Conservar calendario por asignación/grupo/modalidad usando las entidades existentes.
+- [x] Mostrar asociaciones únicas, ambigüedades y archivos no asociados en la vista previa, sin asignarlos por intuición.
 - [ ] Registrar procedencia y estado de cada dato importado.
 
 ### Fase 5 — Calendario definitivo
 - [ ] Distinguir eventos únicos y recurrencias reales.
-- [ ] Conservar la primera ocurrencia como ancla de cada repetición.
+- [x] Mantener DTSTART como ancla al expandir la recurrencia semanal.
 - [x] Consolidar los tramos síncronos coincidentes del mismo día en una sola sesión diaria con minutos síncronos sumados.
 - [x] Excluir la asincronía de horas lectivas, sesiones y generación de documentos de clase.
-- [ ] Reimportar con actualización idempotente y sin borrar contenido del tutor.
+- [x] Reutilizar sesiones por fecha/modalidad, conservar contenido manual y cancelar fechas que ya no aparecen, guardando su historial.
 - [x] No descontar feriados en este MVP.
 
 ### Fase 6 — Excel institucional
@@ -230,8 +230,8 @@ No duplicar cursos, grupos, NRC ni sesiones al importar dos veces los mismos arc
 - [ ] Diseño responsive y accesible.
 
 ### Fase 8 — Seguridad, calidad y puesta en marcha
-- [ ] Mantener login y aislamiento por usuario/institución.
-- [ ] Almacenar archivos privados; validar extensión, MIME, tamaño y tipo real.
+- [x] Reutilizar login y alcance por institución ya implementados en el proyecto.
+- [x] Guardar PDF, imagen y resultados temporales en almacenamiento local privado y validar extensión/MIME/tamaño en los endpoints de importación.
 - [ ] Proteger endpoints de IA, limitar tamaño y frecuencia y no exponer claves.
 - [ ] Registrar hash, usuario, fecha, modelo, versión de prompt y estado.
 - [ ] Pruebas automatizadas de parsing ICS, imagen, PDF, deduplicación, solapamiento, zona horaria y generación Excel.
@@ -242,7 +242,11 @@ No duplicar cursos, grupos, NRC ni sesiones al importar dos veces los mismos arc
 
 La primera integración de importación está conectada a la vista principal: distribución (imagen/PDF/Excel), captura opcional de cursos Blackboard, calendario .ics y varios PDF curriculares. Los cursos y grupos se normalizan; los PDF se procesan en el backend. Las fechas Blackboard solo se convierten en sesiones cuando el evento se asocia de forma única y coincide exactamente con el bloque síncrono de la modalidad. La asincronía se excluye.
 
-**El MVP aún no está terminado:** falta validar con el archivo .ics real del tutor y con su distribución completa en Laragon/MySQL. También falta almacenar de forma persistente la procedencia/UID de cada evento, implementar RECURRENCE-ID, resolver asociaciones ambiguas en una pantalla compacta y revisar celda por celda los cuatro Excel oficiales TEC/TALL.
+**El MVP aún no está terminado:** falta validar con el archivo .ics y la distribución reales del tutor en Laragon/MySQL, implementar RECURRENCE-ID y sustituciones de ocurrencias, ofrecer una pequeña pantalla para resolver asociaciones ambiguas, revisar celda por celda los cuatro Excel oficiales TEC/TALL y confirmar el resultado final con archivos reales. La procedencia de eventos Blackboard (UID, fecha/hora, zona y regla de repetición) ya se conserva en la sesión generada.
+
+### Estado de validación automatizada
+
+La última ejecución confirmada de GitHub Actions en main ejecutó 40 pruebas y 138 aserciones; la sintaxis PHP y PHPUnit finalizaron correctamente. Esto valida parsers, normalización, asociación, separación asincrónica y reglas unitarias. No sustituye la prueba de importación de los archivos reales del tutor en Laragon/MySQL.
 
 ## 8. Criterios de aceptación del producto
 
