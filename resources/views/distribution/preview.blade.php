@@ -7,7 +7,7 @@
         <p class="eyebrow">Paso 1 · Revisar antes de guardar</p>
         <h1>Revisar carga laboral</h1>
         <p class="subhead">Revisa la información leída de tus archivos. Todavía no se ha guardado ningún dato.</p>
-        <p class="load-preview-summary"><strong>{{ $data['academic_year'] }} · Ciclo {{ $data['cycle_code'] }}</strong><span>{{ $data['course_count'] }} cursos · {{ $data['modality_count'] }} modalidades · {{ $data['schedule_count'] }} bloques horarios · {{ \\Carbon\\Carbon::parse($data['start_date'])->format('d/m/Y') }} – {{ \\Carbon\\Carbon::parse($data['end_date'])->format('d/m/Y') }}</span></p>
+        <p class="load-preview-summary"><strong>{{ $data['academic_year'] }} · Ciclo {{ $data['cycle_code'] }}</strong><span>{{ $data['course_count'] }} cursos · {{ $data['modality_count'] }} modalidades · {{ $data['schedule_count'] }} bloques horarios · {{ \Carbon\Carbon::parse($data['start_date'])->format('d/m/Y') }} – {{ \Carbon\Carbon::parse($data['end_date'])->format('d/m/Y') }}</span></p>
     </div>
     <a class="btn btn-secondary" href="{{ route('distribution.create') }}"><x-icon name="file-text" /> Cambiar archivo</a>
 </div>
@@ -28,7 +28,7 @@
             <tbody>
                 @foreach(array_slice($data['blackboard_calendar'], 0, 60) as $event)
                     <tr>
-                        <td>{{ \\Carbon\\Carbon::parse($event['date'])->format('d/m/Y') }}</td>
+                        <td>{{ \Carbon\Carbon::parse($event['date'])->format('d/m/Y') }}</td>
                         <td>{{ $event['all_day'] ? 'Todo el día' : ($event['start_time'].'–'.$event['end_time']) }}</td>
                         <td><strong>{{ $event['summary'] }}</strong>@if($event['location'])<div class="help">{{ $event['location'] }}</div>@endif</td>
                         <td>
@@ -64,17 +64,18 @@
 <section class="card">
     <div class="card-head"><div><h2>Cursos, modalidades y horarios</h2><p class="card-description">Los cursos se leen desde Cursos y los bloques desde Horarios. Cada modalidad conserva su NRC y calendario independiente.</p></div></div>
     @php($weekdayLabels = [1 => 'Lun', 2 => 'Mar', 3 => 'Mié', 4 => 'Jue', 5 => 'Vie', 6 => 'Sáb', 7 => 'Dom'])
-    <div class="table-wrap"><table><thead><tr><th>Curso</th><th>Código</th><th>Modalidad</th><th>NRC</th><th>Bloque</th><th>Desde</th><th>Hasta</th><th>Horario semanal</th></tr></thead><tbody>
+    <div class="table-wrap"><table><thead><tr><th>Grupo</th><th>Curso</th><th>Código</th><th>Modalidad</th><th>NRC</th><th>Bloque</th><th>Desde</th><th>Hasta</th><th>Horario semanal</th></tr></thead><tbody>
     @foreach($data['rows'] as $row)
         @foreach($row['modalities'] as $modality)
         <tr>
+            <td>{{ $row['group_name'] ?? ($data['group_names'][0] ?? 'Grupo principal') }}</td>
             <td><strong>{{ $row['name'] }}</strong><div class="help">Fila {{ $row['source_row'] }}</div></td>
             <td class="mono">{{ $row['code'] }}</td>
             <td><span class="badge {{ $modality['type'] === 'TEC' ? 'badge-blue' : 'badge-green' }}">{{ $modality['type'] }}</span></td>
             <td>{{ $modality['nrc'] ?: 'Pendiente' }}</td>
             <td>{{ $modality['block_code'] ?: '—' }}</td>
-            <td>{{ $modality['start_date'] ? \\Carbon\\Carbon::parse($modality['start_date'])->format('d/m/Y') : 'Pendiente' }}</td>
-            <td>{{ $modality['end_date'] ? \\Carbon\\Carbon::parse($modality['end_date'])->format('d/m/Y') : 'Pendiente' }}</td>
+            <td>{{ $modality['start_date'] ? \Carbon\Carbon::parse($modality['start_date'])->format('d/m/Y') : 'Pendiente' }}</td>
+            <td>{{ $modality['end_date'] ? \Carbon\Carbon::parse($modality['end_date'])->format('d/m/Y') : 'Pendiente' }}</td>
             <td>
                 @forelse(($modality['schedules'] ?? []) as $schedule)
                     <div class="preview-schedule-line">
@@ -113,7 +114,7 @@
         @if($data['schedule_count'] > 0)
             <div class="alert alert-info mt-16">Se importarán {{ $data['schedule_count'] }} bloques horarios. Solo las clases síncronas se contarán como horas de enseñanza y generarán sesiones; los bloques asincrónicos se conservarán sin crear sesiones.</div>
         @else
-            <div class="alert alert-warning mt-16">No se detectaron bloques en la hoja Horarios. El ciclo y los cursos se pueden importar, pero deberás configurar los horarios de cada modalidad después.</div>
+            <div class="alert alert-warning mt-16">No se detectaron bloques horarios confiables. Se importarán los cursos, pero no se crearán sesiones hasta tener horarios válidos.</div>
         @endif
         <div class="form-actions"><a class="btn btn-secondary" href="{{ route('distribution.create') }}"><x-icon name="arrow-left" /> Cancelar</a><button class="btn" type="submit" {{ count($data['rows']) === 0 || count($data['errors']) > 0 ? 'disabled' : '' }}><x-icon name="check" /> Confirmar e importar {{ count($data['rows']) }} cursos</button></div>
     </form>
