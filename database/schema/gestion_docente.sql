@@ -271,6 +271,7 @@ CREATE TABLE class_sessions (
   activities LONGTEXT NULL,
   evidence TEXT NULL,
   system_note TEXT NULL,
+  source_metadata JSON NULL,
   created_at TIMESTAMP NULL,
   updated_at TIMESTAMP NULL,
   UNIQUE KEY sessions_date_uq (course_modality_id, modality_schedule_id, session_date),
