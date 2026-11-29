@@ -9,11 +9,14 @@ use App\Models\TeachingGroup;
 use App\Services\CourseDistributionImportService;
 use App\Services\WorkloadDistributionImportService;
 use App\Services\BlackboardIcsImportService;
+use App\Services\BulkCurriculumImportService;
+use App\Services\CurriculumImportService;
 use App\Support\CurrentInstitution;
 use App\Services\CalendarService;
 use App\Services\GroupStarterCourseService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -256,12 +259,15 @@ class CourseDistributionImportController extends Controller
         Request $request,
         CourseDistributionImportService $importer,
         WorkloadDistributionImportService $visualImporter,
-        BlackboardIcsImportService $blackboard
+        BlackboardIcsImportService $blackboard,
+        BulkCurriculumImportService $curriculumImporter
     ) {
         $request->validate([
             'file' => 'required|file|mimes:xlsx,xls,pdf,png,jpg,jpeg,webp|max:25600',
             'blackboard_ics' => 'nullable|file|mimes:ics,txt|max:10240',
             'blackboard_screenshot' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:15360',
+            'curriculum_pdfs' => 'nullable|array|max:30',
+            'curriculum_pdfs.*' => 'file|mimes:pdf|max:20480',
         ], [
             'file.mimes' => 'Sube un Excel, PDF, PNG, JPG o WEBP.',
             'file.max' => 'La distribución no debe superar los 25 MB.',
@@ -290,6 +296,14 @@ class CourseDistributionImportController extends Controller
             throw ValidationException::withMessages([
                 'file' => 'La distribución debe incluir el periodo y un rango de fechas válido.',
             ]);
+        }
+
+        $data['curriculum_imports'] = [];
+        if ($request->hasFile('curriculum_pdfs')) {
+            $data['curriculum_imports'] = $curriculumImporter->analyze(
+                $request->file('curriculum_pdfs'),
+                $data['rows']
+            );
         }
 
         $data['blackboard_calendar'] = [];
@@ -324,8 +338,12 @@ class CourseDistributionImportController extends Controller
         return view('distribution.preview', ['data' => $data]);
     }
 
-    public function confirm(Request $request, CalendarService $calendar, GroupStarterCourseService $starterCourses)
-    {
+    public function confirm(
+        Request $request,
+        CalendarService $calendar,
+        GroupStarterCourseService $starterCourses,
+        CurriculumImportService $curricula
+    ) {
         $data = session('distribution_import.preview');
         abort_unless(is_array($data) && !empty($data['rows']), 419, 'La vista previa expiró. Vuelve a subir el Excel.');
 
@@ -351,6 +369,10 @@ class CourseDistributionImportController extends Controller
         $scheduleBlocksImported = 0;
         $modalitiesWithExistingSchedules = 0;
         $groupNamesImported = [];
+        $curriculumImportCount = 0;
+        $curriculumImportWarnings = [];
+        $curriculumByCourseCode = [];
+        $userId = auth()->id();
 
         $cycle = DB::transaction(function () use (
             $data,
@@ -360,6 +382,11 @@ class CourseDistributionImportController extends Controller
             &$scheduleBlocksImported,
             &$modalitiesWithExistingSchedules,
             &$groupNamesImported,
+            &$curriculumImportCount,
+            &$curriculumImportWarnings,
+            &$curriculumByCourseCode,
+            $userId,
+            $curricula,
             $starterCourses
         ) {
             $cycle = Cycle::firstOrCreate(
@@ -398,6 +425,44 @@ class CourseDistributionImportController extends Controller
                     ['course_id' => $course->id],
                     ['assigned_at' => now()->toDateString()]
                 );
+
+                $courseCode = (string) $row['code'];
+                if (isset($curriculumByCourseCode[$courseCode])) {
+                    $assignment->update(['curriculum_id' => $curriculumByCourseCode[$courseCode]->id]);
+                } else {
+                    $draft = collect($data['curriculum_imports'] ?? [])
+                        ->first(fn ($item) =>
+                            ($item['status'] ?? null) === 'matched'
+                            && ($item['matched_course_code'] ?? null) === $courseCode
+                        );
+
+                    if ($draft) {
+                        try {
+                            $payloadPath = $draft['payload_path'] ?? null;
+                            if (!$payloadPath || !Storage::disk('local')->exists($payloadPath)) {
+                                throw new \\RuntimeException('No se encontró el resultado temporal de la malla.');
+                            }
+
+                            $payload = json_decode(Storage::disk('local')->get($payloadPath), true, 512, JSON_THROW_ON_ERROR);
+                            if (!is_array($payload)) {
+                                throw new \\RuntimeException('La malla temporal no tiene una estructura válida.');
+                            }
+
+                            $source = $draft['source'] ?? [];
+                            if (!empty($source['text_path']) && Storage::disk('local')->exists($source['text_path'])) {
+                                $source['text'] = Storage::disk('local')->get($source['text_path']);
+                            }
+
+                            $curriculum = $curricula->importPayload($assignment, $payload, $source, $userId);
+                            $curriculumByCourseCode[$courseCode] = $curriculum;
+                            $course->assignments()->update(['curriculum_id' => $curriculum->id]);
+                            $curriculumImportCount++;
+                        } catch (\\Throwable $exception) {
+                            report($exception);
+                            $curriculumImportWarnings[] = 'No se pudo importar la malla '.$draft['filename'].' para '.$course->name.'. Puedes reintentarla desde el curso.';
+                        }
+                    }
+                }
 
                 foreach ($row['modalities'] as $item) {
                     $modality = CourseModality::firstOrNew([
@@ -487,6 +552,15 @@ class CourseDistributionImportController extends Controller
         session()->forget('distribution_import.preview');
 
         $message = 'Importación confirmada: ciclo, '.count($groupNamesImported).' grupos, cursos, NRC y fechas registrados.';
+        if ($curriculumImportCount > 0) {
+            $message .= " Se importaron {$curriculumImportCount} mallas curriculares automáticamente.";
+        }
+        $unmatchedCurricula = collect($data['curriculum_imports'] ?? [])
+            ->whereNotIn('status', ['matched'])
+            ->count();
+        if ($unmatchedCurricula > 0) {
+            $curriculumImportWarnings[] = "{$unmatchedCurricula} PDF no se asociaron a un curso de forma segura y quedaron sin importar.";
+        }
         if ($scheduleBlocksImported > 0) {
             $message .= " También se importaron {$scheduleBlocksImported} bloques horarios.";
             if ($calendarRebuilt > 0) {
@@ -504,8 +578,8 @@ class CourseDistributionImportController extends Controller
         }
 
         $redirect = redirect()->route('cycles.show', $cycle)->with('success', $message);
-        if ($calendarWarnings) {
-            $redirect->with('warning', implode(' ', array_unique($calendarWarnings)));
+        if ($calendarWarnings || $curriculumImportWarnings) {
+            $redirect->with('warning', implode(' ', array_unique(array_merge($calendarWarnings, $curriculumImportWarnings))));
         }
 
         return $redirect;
