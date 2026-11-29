@@ -108,7 +108,7 @@
     @if(count($data['blackboard_calendar']) > 60)
         <p class="help">Se muestran los primeros 60 eventos. El análisis encontró {{ count($data['blackboard_calendar']) }} en total.</p>
     @endif
-    <p class="help">En esta versión el ICS se utiliza para contrastar eventos y asociaciones. La generación final del calendario a partir de todas las recurrencias Blackboard está en integración; las fechas que se guardan ahora provienen de los bloques de la distribución.</p>
+    <p class="help">Cuando adjuntas el ICS, las fechas efectivas se generan desde sus ocurrencias. Solo se crean sesiones para eventos asociados de forma única al mismo grupo, curso, modalidad y tramo síncrono. Si no hay coincidencia exacta, el calendario anterior se conserva y se muestra una advertencia. Los eventos asincrónicos nunca generan sesiones.</p>
 </section>
 @endif
 
