@@ -115,7 +115,7 @@ class CurriculumController extends Controller
                 ]);
 
                 return view('curricula.preview', ['assignment' => $assignment, 'payload' => $payload, 'token' => $jsonToken, 'promptInfo' => $promptInfo]);
-            } catch (\\Throwable $exception) {
+            } catch (\Throwable $exception) {
                 report($exception);
 
                 return redirect()
