@@ -9,6 +9,7 @@ use App\Models\TeachingGroup;
 use App\Services\CourseDistributionImportService;
 use App\Services\WorkloadDistributionImportService;
 use App\Services\BlackboardIcsImportService;
+use App\Support\CurrentInstitution;
 use App\Services\CalendarService;
 use App\Services\GroupStarterCourseService;
 use Illuminate\Http\Request;
@@ -299,11 +300,15 @@ class CourseDistributionImportController extends Controller
                 $calendarText,
                 $data['start_date'],
                 $data['end_date'],
-                auth()->user()->institution?->timezone ?? config('app.timezone', 'America/Lima')
+                app(CurrentInstitution::class)->get()->timezone ?? config('app.timezone', 'America/Lima')
             );
 
-            $data['blackboard_calendar'] = $calendar['events'];
+            $data['blackboard_calendar'] = $visualImporter->matchCalendarEvents($data, $calendar['events']);
             $data['calendar_warnings'] = $calendar['warnings'];
+            $unmatchedEvents = collect($data['blackboard_calendar'])->whereIn('match_status', ['unmatched', 'ambiguous'])->count();
+            if ($unmatchedEvents > 0) {
+                $data['calendar_warnings'][] = "{$unmatchedEvents} eventos no pudieron asociarse de forma única a un curso/modalidad; revisa la vista previa antes de confirmar.";
+            }
             $data['blackboard_filename'] = $request->file('blackboard_ics')->getClientOriginalName();
         }
 
