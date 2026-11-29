@@ -261,11 +261,14 @@ class CourseDistributionImportController extends Controller
         $request->validate([
             'file' => 'required|file|mimes:xlsx,xls,pdf,png,jpg,jpeg,webp|max:25600',
             'blackboard_ics' => 'nullable|file|mimes:ics,txt|max:10240',
+            'blackboard_screenshot' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:15360',
         ], [
             'file.mimes' => 'Sube un Excel, PDF, PNG, JPG o WEBP.',
             'file.max' => 'La distribución no debe superar los 25 MB.',
             'blackboard_ics.mimes' => 'El calendario de Blackboard debe ser un archivo .ics.',
             'blackboard_ics.max' => 'El calendario no debe superar los 10 MB.',
+            'blackboard_screenshot.mimes' => 'La captura de cursos debe ser JPG, PNG o WEBP.',
+            'blackboard_screenshot.max' => 'La captura de cursos no debe superar los 15 MB.',
         ]);
 
         $file = $request->file('file');
@@ -276,7 +279,11 @@ class CourseDistributionImportController extends Controller
             $data['source_kind'] = 'excel';
             $data['group_names'] = [];
         } else {
-            $data = $visualImporter->analyze($file);
+            $data = $visualImporter->analyze($file, $request->file('blackboard_screenshot'));
+        }
+
+        if ($request->hasFile('blackboard_screenshot')) {
+            $data['blackboard_screenshot_filename'] = $request->file('blackboard_screenshot')->getClientOriginalName();
         }
 
         if (empty($data['has_complete_period'])) {
