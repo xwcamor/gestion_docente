@@ -88,7 +88,7 @@ class WorkloadDistributionImportService
         if (is_array($groups) && isset($groups['courses'])) {
             $groups = [$groups];
         }
-        $flatCourses = $payload['courses'] ?? $payload['rows'] ?? [];
+        $flatCourses = $payload['courses'] ?? $payload['rows'] ?? $payload['subjects'] ?? [];
         if ((!is_array($groups) || !$groups) && is_array($flatCourses) && $flatCourses) {
             $groups = [[
                 'name' => $payload['group_name'] ?? '',
@@ -133,9 +133,20 @@ class WorkloadDistributionImportService
 
             foreach ($courses as $course) {
                 $sourceRow++;
-                $name = mb_strtoupper(trim((string) ($course['name'] ?? '')));
-                $sourceCode = mb_strtoupper(trim((string) ($course['source_code'] ?? $course['code'] ?? '')));
-                $code = mb_strtoupper(trim((string) ($course['code'] ?? '')));
+                $name = mb_strtoupper(trim((string) (
+                    $course['name']
+                    ?? $course['course_name']
+                    ?? $course['identifier']
+                    ?? $course['subject']
+                    ?? ''
+                )));
+                $sourceCode = mb_strtoupper(trim((string) (
+                    $course['source_code']
+                    ?? $course['course_code']
+                    ?? $course['code']
+                    ?? ''
+                )));
+                $code = mb_strtoupper(trim((string) ($course['code'] ?? $course['course_code'] ?? '')));
                 if ($code === '') $code = $sourceCode;
 
                 // When the only visible course identity is a short code such as
@@ -154,7 +165,12 @@ class WorkloadDistributionImportService
 
                 $modalities = [];
                 foreach (($course['modalities'] ?? []) as $modality) {
-                    $type = strtoupper(trim((string) ($modality['type'] ?? '')));
+                    $rawType = strtoupper(trim((string) ($modality['type'] ?? $modality['modality'] ?? '')));
+                    $type = match ($rawType) {
+                        'TEC', 'TEORIA', 'THEORY', 'AULA' => 'TEC',
+                        'TALL', 'TALLER', 'LAB', 'LABORATORIO', 'PRACTICA', 'PRÁCTICA' => 'TALL',
+                        default => $rawType,
+                    };
                     if (!in_array($type, ['TEC', 'TALL'], true)) {
                         $warnings[] = "Curso {$name}: una modalidad no pudo identificarse como TEC o TALL.";
                         continue;
@@ -170,8 +186,8 @@ class WorkloadDistributionImportService
                     $schedules = [];
                     foreach (($modality['schedules'] ?? []) as $schedule) {
                         $day = $this->day($schedule['day_of_week'] ?? $schedule['day'] ?? null);
-                        $start = $this->time($schedule['start_time'] ?? null);
-                        $end = $this->time($schedule['end_time'] ?? null);
+                        $start = $this->time($schedule['start_time'] ?? $schedule['start'] ?? null);
+                        $end = $this->time($schedule['end_time'] ?? $schedule['end'] ?? null);
                         $blockType = strtoupper(trim((string) ($schedule['block_type'] ?? 'CLASS')));
                         $instructionType = strtoupper(trim((string) ($schedule['instruction_type'] ?? ($type === 'TALL' ? 'LAB' : 'THEORY'))));
                         $repeat = filter_var($schedule['repeat_interval_weeks'] ?? 1, FILTER_VALIDATE_INT);
