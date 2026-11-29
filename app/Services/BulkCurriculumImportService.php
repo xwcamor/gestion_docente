@@ -35,9 +35,41 @@ class BulkCurriculumImportService
         }
 
         $results = [];
+        $seenHashes = [];
 
         foreach ($files as $file) {
+            $hash = hash_file('sha256', $file->getRealPath());
+            if ($hash && isset($seenHashes[$hash])) {
+                $results[] = [
+                    'filename' => $file->getClientOriginalName(),
+                    'status' => 'duplicate',
+                    'message' => 'Este mismo PDF ya fue cargado en este lote.',
+                    'matched_course_code' => null,
+                    'payload_path' => null,
+                    'source' => [],
+                ];
+                continue;
+            }
+
+            if ($hash) $seenHashes[$hash] = true;
             $results[] = $this->analyzeOne($file, $workloadRows);
+        }
+
+        $matchedByCode = collect($results)
+            ->where('status', 'matched')
+            ->groupBy('matched_course_code');
+
+        foreach ($matchedByCode as $courseCode => $drafts) {
+            if ($drafts->count() < 2) continue;
+
+            foreach ($results as &$draft) {
+                if (($draft['status'] ?? null) === 'matched'
+                    && ($draft['matched_course_code'] ?? null) === $courseCode) {
+                    $draft['status'] = 'ambiguous';
+                    $draft['message'] = 'Se detectaron varias mallas para el mismo curso. No se importará ninguna automáticamente.';
+                }
+            }
+            unset($draft);
         }
 
         return $results;
@@ -110,7 +142,6 @@ class BulkCurriculumImportService
 
             $source = array_merge($source, [
                 'text_path' => $textPath,
-                'text' => $extracted['text'],
                 'prompt_generated_at' => $generatedAt,
                 'prompt_version' => $this->curriculum->promptVersion(),
                 'sections' => $extracted['sections'] ?? [],
