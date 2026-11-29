@@ -32,7 +32,11 @@
                     <div class="preview-schedule-line">
                         <strong>{{ $weekdayLabels[$schedule['day_of_week']] ?? '—' }}</strong>
                         {{ $schedule['start_time'] }}–{{ $schedule['end_time'] }}
-                        <span>{{ $schedule['instruction_type'] === 'LAB' ? 'Taller' : 'Teoría' }}</span>
+                        <span>@if(($schedule['block_type'] ?? 'CLASS') === 'ASYNC')
+                            <span class="async-label">ASINCRÓNICA · NO GENERA CLASE</span>
+                        @else
+                            <span>{{ $schedule['instruction_type'] === 'LAB' ? 'TALL' : 'TEC' }}</span>
+                        @endif</span>
                         @if(($schedule['repeat_interval_weeks'] ?? 1) > 1)<small>Cada {{ $schedule['repeat_interval_weeks'] }} semanas</small>@endif
                         @if($schedule['classroom'])<small>{{ $schedule['classroom'] }}</small>@endif
                     </div>
@@ -52,7 +56,7 @@
         @csrf
         <div class="form-row"><div><label for="group_name">Nombre del grupo</label><input class="field" id="group_name" name="group_name" required maxlength="100" value="{{ old('group_name', 'Grupo principal') }}"><p class="help">Puedes cambiarlo por el nombre de tu sección o aula.</p></div><div><label>Ciclo que se creará o reutilizará</label><input class="field" value="{{ $data['academic_year'] }} · {{ $data['cycle_code'] }}" disabled></div></div>
         @if($data['schedule_count'] > 0)
-            <div class="alert alert-info mt-16">Se importarán {{ $data['schedule_count'] }} bloques semanales. Al confirmar, el sistema calculará las horas y generará las sesiones según las fechas de cada modalidad, excluyendo feriados bloqueados.</div>
+            <div class="alert alert-info mt-16">Se importarán {{ $data['schedule_count'] }} bloques semanales. Al confirmar, el sistema calculará solo horas síncronas y generará una sesión por fecha efectiva de clase. Los bloques asincrónicos se guardan como referencia y no generan sesiones.</div>
         @else
             <div class="alert alert-warning mt-16">No se detectaron bloques en la hoja Horarios. El ciclo y los cursos se pueden importar, pero deberás configurar los horarios de cada modalidad después.</div>
         @endif
@@ -69,6 +73,7 @@
 .preview-schedule-line strong{color:var(--ink)}
 .preview-schedule-line span,.preview-schedule-line small{color:var(--muted)}
 .preview-schedule-line small{font-size:9px}
+.async-label{color:var(--warning);font-weight:750}
 @media(max-width:650px){.load-preview-summary{align-items:flex-start;flex-direction:column;gap:3px}.load-preview-summary span{padding:0;border:0}}
 </style>
 @endpush
