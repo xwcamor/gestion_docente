@@ -13,6 +13,57 @@
 </div>
 @if(count($data['errors']))<div class="alert alert-error"><strong>Filas con errores:</strong><ul>@foreach($data['errors'] as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
 @if(count($data['warnings']))<div class="alert alert-warning"><strong>Datos que requieren revisión:</strong><ul>@foreach($data['warnings'] as $warning)<li>{{ $warning }}</li>@endforeach</ul></div>@endif
+@if(!empty($data['curriculum_imports']))
+<section class="card">
+    <div class="card-head">
+        <div>
+            <h2>Mallas curriculares analizadas</h2>
+            <p class="card-description">{{ count($data['curriculum_imports']) }} PDF recibidos. Las asociaciones únicas se importarán al confirmar el periodo.</p>
+        </div>
+        <span class="badge badge-blue">Análisis automático</span>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Archivo</th><th>Curso asociado</th><th>Estado</th></tr></thead>
+            <tbody>
+                @foreach($data['curriculum_imports'] as $curriculumFile)
+                    <tr>
+                        <td><strong>{{ $curriculumFile['filename'] }}</strong></td>
+                        <td>
+                            @if(!empty($curriculumFile['matched_course_code']))
+                                {{ $curriculumFile['matched_course_name'] ?? '' }}
+                                <div class="help">{{ $curriculumFile['matched_course_code'] }}</div>
+                            @elseif(!empty($curriculumFile['match_candidates']))
+                                {{ collect($curriculumFile['match_candidates'])->pluck('course_name')->unique()->implode(' · ') }}
+                            @else
+                                <span class="muted">Sin asociación segura</span>
+                            @endif
+                        </td>
+                        <td>
+                            @if(($curriculumFile['status'] ?? '') === 'matched')
+                                <span class="badge badge-green">Lista para importar</span>
+                            @elseif(($curriculumFile['status'] ?? '') === 'ambiguous')
+                                <span class="badge badge-orange">Coincidencia ambigua</span>
+                            @elseif(($curriculumFile['status'] ?? '') === 'needs_configuration')
+                                <span class="badge badge-orange">Falta configurar IA</span>
+                            @elseif(($curriculumFile['status'] ?? '') === 'duplicate')
+                                <span class="badge">Archivo repetido</span>
+                            @else
+                                <span class="badge badge-orange">No importada</span>
+                            @endif
+                            @if(!empty($curriculumFile['message']))
+                                <div class="help">{{ $curriculumFile['message'] }}</div>
+                            @endif
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+    <p class="help">Las mallas ambiguas, duplicadas o no asociadas no se vinculan por intuición; no reemplazarán una malla existente. Puedes corregir el nombre del archivo o cargar la malla desde el curso correspondiente más adelante.</p>
+</section>
+@endif
+
 @if(!empty($data['blackboard_calendar']))
 <section class="card">
     <div class="card-head">
