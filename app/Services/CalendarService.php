@@ -5,6 +5,7 @@ use App\Models\CourseModality;
 use App\Models\ClassSession;
 use App\Models\GeneratedDocument;
 use Carbon\CarbonPeriod;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -207,6 +208,238 @@ class CalendarService
             'declared_weekly_hours' => $modality->total_hours !== null ? (float) $modality->total_hours : null,
             'weekly_hours_difference' => $weeklyDifference,
             'curriculum_weeks_mapped' => $curriculum ? $curriculum->weeks->count() : 0,
+        ];
+    }
+
+    /**
+     * Rebuild a modality from real Blackboard event occurrences.
+     * The workload distribution still defines which time segments are
+     * synchronous; only exact CLASS segment matches may create a session.
+     */
+    public function rebuildFromBlackboardEvents(CourseModality $modality, array $events): array
+    {
+        if (!$modality->active || !$modality->start_date || !$modality->end_date) {
+            throw ValidationException::withMessages([
+                'modality' => 'La modalidad necesita estar activa y tener un rango de fechas válido.',
+            ]);
+        }
+
+        $modality->loadMissing(['assignment.course', 'assignment.group', 'schedules']);
+        $assignment = $modality->assignment()->with([
+            'group',
+            'curriculum.weeks.task.operations',
+            'curriculum.weeks.contentItems',
+        ])->firstOrFail();
+        $course = $assignment->course;
+        $groupName = mb_strtoupper(trim((string) $assignment->group->name));
+        $courseCode = mb_strtoupper(trim((string) $course->code));
+
+        $schedules = $modality->schedules
+            ->where('block_type', 'CLASS')
+            ->values();
+
+        $candidates = [];
+        $ignoredAsync = 0;
+        $ignoredUnmatched = 0;
+        $timeConflicts = 0;
+
+        foreach ($events as $event) {
+            if (($event['match_status'] ?? null) !== 'matched') {
+                $ignoredUnmatched++;
+                continue;
+            }
+
+            if (
+                mb_strtoupper(trim((string) ($event['matched_group'] ?? ''))) !== $groupName
+                || mb_strtoupper(trim((string) ($event['matched_course_code'] ?? ''))) !== $courseCode
+                || strtoupper((string) ($event['matched_modality'] ?? '')) !== $modality->modality
+            ) {
+                continue;
+            }
+
+            if (($event['is_async'] ?? false) || ($event['matched_block_type'] ?? null) === 'ASYNC') {
+                $ignoredAsync++;
+                continue;
+            }
+
+            if (!empty($event['all_day']) || empty($event['start_time']) || empty($event['end_time'])) {
+                $timeConflicts++;
+                continue;
+            }
+
+            $schedule = $schedules->first(fn ($item) =>
+                (int) $item->day_of_week === (int) ($event['day_of_week'] ?? 0)
+                && substr((string) $item->start_time, 0, 5) === $event['start_time']
+                && substr((string) $item->end_time, 0, 5) === $event['end_time']
+            );
+
+            if (!$schedule) {
+                $timeConflicts++;
+                continue;
+            }
+
+            $date = (string) ($event['date'] ?? '');
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+                $timeConflicts++;
+                continue;
+            }
+
+            $duration = max(0, (int) ((strtotime($event['end_time']) - strtotime($event['start_time'])) / 60));
+            if ($duration === 0) {
+                $timeConflicts++;
+                continue;
+            }
+
+            $candidates[] = [
+                'schedule' => $schedule,
+                'date' => $date,
+                'duration' => $duration,
+            ];
+        }
+
+        if (!$candidates) {
+            $cancelled = $this->clearScheduledClasses(
+                $modality,
+                'No se encontraron eventos Blackboard que coincidan con los bloques síncronos de esta modalidad. Las horas asincrónicas no generan sesiones.'
+            );
+
+            return [
+                'scheduled' => 0,
+                'class_hours_in_range' => 0,
+                'ignored_async' => $ignoredAsync,
+                'ignored_unmatched' => $ignoredUnmatched,
+                'time_conflicts' => $timeConflicts,
+                'cancelled' => $cancelled,
+            ];
+        }
+
+        // Reuse the existing curriculum-to-session population logic, then
+        // reconcile its provisional weekly dates with the real ICS dates.
+        $this->rebuild($modality);
+
+        $dailyBlocks = $this->aggregateDailyBlocks($candidates);
+        $curriculum = $assignment->curriculum;
+        $courseWeekAnchor = $modality->start_date->copy()->startOfWeek(Carbon::MONDAY);
+        $activeDates = [];
+        $usedMinutes = 0;
+
+        DB::transaction(function () use (
+            $modality,
+            $dailyBlocks,
+            $curriculum,
+            $courseWeekAnchor,
+            &$activeDates,
+            &$usedMinutes
+        ): void {
+            $existingSessions = ClassSession::query()
+                ->where('course_modality_id', $modality->id)
+                ->lockForUpdate()
+                ->get()
+                ->groupBy(fn ($session) => $session->session_date->toDateString());
+
+            foreach ($dailyBlocks as $number => $row) {
+                $date = $row['date'];
+                $activeDates[$date] = true;
+                $sessionsForDate = $existingSessions->get($date, collect());
+                $session = $sessionsForDate->firstWhere('modality_schedule_id', $row['schedule']->id)
+                    ?? $sessionsForDate->first(fn ($existing) =>
+                        $existing->content_origin === 'manual'
+                        && $existing->status !== 'cancelled'
+                        && (filled($existing->topic) || filled($existing->objective) || filled($existing->activities) || filled($existing->evidence))
+                    )
+                    ?? $sessionsForDate->first(fn ($existing) => $existing->status !== 'cancelled')
+                    ?? $sessionsForDate->first();
+
+                if (!$session) {
+                    $session = new ClassSession([
+                        'course_modality_id' => $modality->id,
+                        'modality_schedule_id' => $row['schedule']->id,
+                        'session_date' => $date,
+                    ]);
+                }
+
+                $day = Carbon::parse($date);
+                $sessionWeekStart = $day->copy()->startOfWeek(Carbon::MONDAY);
+                $weekOffsetDays = (int) $courseWeekAnchor->diffInDays($sessionWeekStart, false);
+                $weekNumber = max(1, 1 + intdiv(max(0, $weekOffsetDays), 7));
+                $week = $curriculum?->weeks->firstWhere('week_number', $weekNumber);
+                $hasManualContent = $session->exists && $session->content_origin === 'manual'
+                    && (filled($session->topic) || filled($session->objective) || filled($session->activities) || filled($session->evidence));
+
+                $ranges = $row['blocks']
+                    ->map(fn ($schedule) => substr($schedule->start_time, 0, 5).'–'.substr($schedule->end_time, 0, 5))
+                    ->all();
+
+                $session->fill([
+                    'modality_schedule_id' => $row['schedule']->id,
+                    'session_date' => $date,
+                    'session_number' => $number + 1,
+                    'duration_minutes' => $row['duration'],
+                    'status' => 'scheduled',
+                    'system_note' => 'Fecha importada desde Blackboard. Tramos síncronos: '.implode(' + ', $ranges).'.',
+                    'curriculum_week_id' => $week?->id,
+                    'curriculum_week_number' => $weekNumber,
+                ]);
+
+                if (!$hasManualContent && $week) {
+                    $task = $week->task;
+                    $sourceTopic = trim((string) ($week->source_topic ?? ''));
+                    $session->topic = $week->is_evaluation
+                        ? 'Evaluación curricular'
+                        : ($sourceTopic ?: ($task?->title ?: $session->topic));
+                    $session->objective = $curriculum?->general_objective ?: $session->objective;
+
+                    $activityLines = [
+                        'SEMANA DEL CURSO '.$week->week_number,
+                        'Horas malla T/P/V: '.($week->hours_theory ?? '—').' / '.($week->hours_practice ?? '—').' / '.($week->hours_virtual ?? '—'),
+                    ];
+                    if ($task) $activityLines[] = $task->task_code.': '.$task->title;
+                    if ($sourceTopic !== '') $activityLines[] = 'TEMA OFICIAL HOJA DE PROGRAMACIÓN: '.$sourceTopic;
+
+                    $knowledge = $week->contentItems
+                        ->whereIn('category', ['TECHNOLOGICAL', 'COMPLEMENTARY'])
+                        ->where('approved', true)
+                        ->pluck('content');
+
+                    foreach ($knowledge as $item) {
+                        $activityLines[] = '• '.$item;
+                    }
+
+                    if ($activityLines) {
+                        $session->activities = implode("\n", $activityLines);
+                    }
+                    $session->content_origin = 'curriculum';
+                }
+
+                $session->save();
+                $usedMinutes += $row['duration'];
+            }
+
+            foreach ($existingSessions->flatten(1) as $session) {
+                $date = $session->session_date->toDateString();
+                if (!isset($activeDates[$date]) && $session->status !== 'cancelled') {
+                    $session->update([
+                        'status' => 'cancelled',
+                        'system_note' => 'Evento ya no aparece en el calendario Blackboard; contenido conservado.',
+                    ]);
+                }
+            }
+
+            foreach (GeneratedDocument::query()->where('course_modality_id', $modality->id)->get() as $document) {
+                $metadata = $document->metadata ?? [];
+                $metadata['stale'] = true;
+                $metadata['stale_reason'] = 'El calendario real de Blackboard fue actualizado después de generar este Excel.';
+                $document->update(['metadata' => $metadata]);
+            }
+        });
+
+        return [
+            'scheduled' => count($dailyBlocks),
+            'class_hours_in_range' => round($usedMinutes / 60, 2),
+            'ignored_async' => $ignoredAsync,
+            'ignored_unmatched' => $ignoredUnmatched,
+            'time_conflicts' => $timeConflicts,
+            'cancelled' => 0,
         ];
     }
 
