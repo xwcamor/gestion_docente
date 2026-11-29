@@ -169,11 +169,12 @@ No duplicar cursos, grupos, NRC ni sesiones al importar dos veces los mismos arc
 - [x] Reutilizar árbol, modalidades, calendario y generación Excel existentes.
 - [x] Separar bloques asincrónicos de los bloques síncronos.
 - [ ] Retirar del flujo principal enlaces y formularios ajenos al MVP.
-- [ ] Corregir documentación heredada que aún describe el prompt/JSON externo como flujo recomendado.
+- [x] Dejar el prompt/JSON externo como contingencia y documentar el flujo IA interno.
 
 ### Fase 1 — Importación de calendario Blackboard
-- [ ] Implementar lectura de .ics con eventos únicos y RRULE semanales.
-- [ ] Procesar DTSTART, DTEND, TZID, BYDAY, INTERVAL, UNTIL, COUNT, EXDATE, RECURRENCE-ID, UID, SUMMARY y DESCRIPTION.
+- [x] Implementar un analizador preliminar de .ics con eventos únicos y RRULE DAILY/WEEKLY.
+- [x] Procesar DTSTART, DTEND/DURATION, TZID, BYDAY, INTERVAL, UNTIL, COUNT, EXDATE, RDATE, UID, SUMMARY, DESCRIPTION, LOCATION y STATUS.
+- [ ] Añadir soporte completo a RECURRENCE-ID y sustituciones de ocurrencias individuales.
 - [ ] Resolver eventos contra cursos/NRC de la distribución y la captura de Blackboard.
 - [ ] Guardar fuente, UID, evento original y recurrencia.
 - [ ] Detectar eventos duplicados, no asociados, cancelaciones y conflictos.
@@ -182,7 +183,8 @@ No duplicar cursos, grupos, NRC ni sesiones al importar dos veces los mismos arc
 ### Fase 2 — Lectura visual de distribución de carga
 - [ ] Permitir imagen, PDF y Excel en la misma pantalla.
 - [ ] Extraer encabezados, fechas, curso/grupo y grilla horaria.
-- [ ] Identificar los bloques explícitamente rotulados como asincrónicos.
+- [x] Admitir en el importador Excel un campo BLOQUE HORARIO=CLASE/ASINCRONICA; los archivos antiguos sin la columna siguen siendo CLASE.
+- [ ] Identificar mediante visión los bloques explícitamente rotulados como asincrónicos en las imágenes.
 - [ ] Comparar la grilla con eventos Blackboard.
 - [ ] Señalar tramos ilegibles o incompatibles sin inventar horarios.
 - [ ] Incorporar pruebas con las imágenes reales de la distribución.
@@ -191,8 +193,9 @@ No duplicar cursos, grupos, NRC ni sesiones al importar dos veces los mismos arc
 - [ ] Permitir múltiples PDF en una sola operación.
 - [ ] Asociarlos por código/nombre de curso y contexto de grupo.
 - [ ] Integrar extracción tradicional y análisis visual para documentos escaneados.
-- [ ] Generar internamente el esquema JSON versionado.
-- [ ] Eliminar el flujo obligatorio de copiar prompt, abrir ChatGPT y pegar JSON.
+- [x] Integrar análisis backend para un PDF por asignación con Responses API y validación del esquema versionado.
+- [x] Generar internamente el esquema JSON validado sin exigir que el tutor lo copie o lo pegue.
+- [x] Dejar el flujo externo de prompt como alternativa si la API no está configurada o falla.
 - [ ] Validar HT/HO, temas, semanas, horas y páginas de origen.
 
 ### Fase 4 — Construcción automática del árbol
