@@ -152,7 +152,7 @@ El flujo de distribución acepta un calendario Blackboard `.ics` opcional. El an
 
 ## Producto principal: herramienta rápida del tutor
 
-El flujo prioritario es importar la distribución de carga (imagen/PDF/Excel), el calendario de Blackboard (.ics) y varios PDF curriculares. El sistema debe reconocer las fuentes, cruzar cursos/NRC/modalidades, organizar el árbol periodo → grupo → curso → TEC/TALL, calcular fechas reales y generar solo dos tipos de documentos por modalidad: Plan de sesión y Control de avance.
+El flujo prioritario es importar la distribución de carga (imagen/PDF/Excel), el calendario de Blackboard (.ics) y varios PDF curriculares. El sistema debe reconocer las fuentes, cruzar cursos/NRC/modalidades, organizar el árbol periodo → grupo → curso → TEC/TALL, calcular fechas reales y generar solo dos tipos de documentos por modalidad: Plan de sesión y Control de avance. En la pantalla Preparar periodo también puedes arrastrar la distribución o pegar una captura directamente con Ctrl + V; verás una vista previa antes de analizarla.
 
 No se considera parte del flujo principal completar manualmente una plantilla de horarios, copiar prompts o pegar JSON. La IA se ejecutará internamente desde el backend; solo se revisarán asociaciones ambiguas o conflictos entre fuentes. Las horas asincrónicas se conservan como bloques informativos y nunca generan sesiones ni documentos de clase.
 
