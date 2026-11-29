@@ -6,13 +6,61 @@
     <div>
         <p class="eyebrow">Paso 1 · Revisar antes de guardar</p>
         <h1>Revisar carga laboral</h1>
-        <p class="subhead">Verifica la información detectada. Todavía no se ha guardado ningún dato.</p>
+        <p class="subhead">Revisa la información leída de tus archivos. Todavía no se ha guardado ningún dato.</p>
         <p class="load-preview-summary"><strong>{{ $data['academic_year'] }} · Ciclo {{ $data['cycle_code'] }}</strong><span>{{ $data['course_count'] }} cursos · {{ $data['modality_count'] }} modalidades · {{ $data['schedule_count'] }} bloques horarios · {{ \\Carbon\\Carbon::parse($data['start_date'])->format('d/m/Y') }} – {{ \\Carbon\\Carbon::parse($data['end_date'])->format('d/m/Y') }}</span></p>
     </div>
     <a class="btn btn-secondary" href="{{ route('distribution.create') }}"><x-icon name="file-text" /> Cambiar archivo</a>
 </div>
 @if(count($data['errors']))<div class="alert alert-error"><strong>Filas con errores:</strong><ul>@foreach($data['errors'] as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
 @if(count($data['warnings']))<div class="alert alert-warning"><strong>Datos que requieren revisión:</strong><ul>@foreach($data['warnings'] as $warning)<li>{{ $warning }}</li>@endforeach</ul></div>@endif
+@if(!empty($data['blackboard_calendar']))
+<section class="card">
+    <div class="card-head">
+        <div>
+            <h2>Eventos de Blackboard detectados</h2>
+            <p class="card-description">{{ $data['blackboard_filename'] ?? 'Calendario ICS' }} · {{ count($data['blackboard_calendar']) }} eventos dentro del periodo.</p>
+        </div>
+        <span class="badge badge-blue">Contraste de calendario</span>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Fecha</th><th>Hora</th><th>Evento</th><th>Asociación detectada</th><th>Tipo</th></tr></thead>
+            <tbody>
+                @foreach(array_slice($data['blackboard_calendar'], 0, 60) as $event)
+                    <tr>
+                        <td>{{ \\Carbon\\Carbon::parse($event['date'])->format('d/m/Y') }}</td>
+                        <td>{{ $event['all_day'] ? 'Todo el día' : ($event['start_time'].'–'.$event['end_time']) }}</td>
+                        <td><strong>{{ $event['summary'] }}</strong>@if($event['location'])<div class="help">{{ $event['location'] }}</div>@endif</td>
+                        <td>
+                            @if($event['match_status'] === 'matched')
+                                {{ $event['matched_group'] }} · {{ $event['matched_course'] }} · {{ $event['matched_modality'] }}
+                                <div class="help">Coincidencia por {{ $event['match_reason'] }}</div>
+                            @elseif($event['match_status'] === 'ambiguous')
+                                <span class="badge badge-orange">Coincidencia ambigua</span>
+                                <div class="help">{{ count($event['match_candidates'] ?? []) }} opciones posibles</div>
+                            @else
+                                <span class="muted">Sin coincidencia segura</span>
+                            @endif
+                        </td>
+                        <td>
+                            @if($event['is_async'])
+                                <span class="badge badge-orange">ASINCRÓNICO</span>
+                            @else
+                                <span class="badge badge-green">Evento</span>
+                            @endif
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+    @if(count($data['blackboard_calendar']) > 60)
+        <p class="help">Se muestran los primeros 60 eventos. El análisis encontró {{ count($data['blackboard_calendar']) }} en total.</p>
+    @endif
+    <p class="help">En esta versión el ICS se utiliza para contrastar eventos y asociaciones. La generación final del calendario a partir de todas las recurrencias Blackboard está en integración; las fechas que se guardan ahora provienen de los bloques de la distribución.</p>
+</section>
+@endif
+
 <section class="card">
     <div class="card-head"><div><h2>Cursos, modalidades y horarios</h2><p class="card-description">Los cursos se leen desde Cursos y los bloques desde Horarios. Cada modalidad conserva su NRC y calendario independiente.</p></div></div>
     @php($weekdayLabels = [1 => 'Lun', 2 => 'Mar', 3 => 'Mié', 4 => 'Jue', 5 => 'Vie', 6 => 'Sáb', 7 => 'Dom'])
@@ -54,9 +102,16 @@
     <p class="card-description">El sistema creará o actualizará el ciclo y agrupará estos cursos en un grupo. Si vuelves a importar el mismo archivo al mismo grupo, no duplicará cursos ni modalidades.</p>
     <form method="POST" action="{{ route('distribution.confirm') }}">
         @csrf
-        <div class="form-row"><div><label for="group_name">Nombre del grupo</label><input class="field" id="group_name" name="group_name" required maxlength="100" value="{{ old('group_name', 'Grupo principal') }}"><p class="help">Puedes cambiarlo por el nombre de tu sección o aula.</p></div><div><label>Ciclo que se creará o reutilizará</label><input class="field" value="{{ $data['academic_year'] }} · {{ $data['cycle_code'] }}" disabled></div></div>
+        @if(!empty($data['group_names']))
+            <div class="alert alert-info">Grupos detectados automáticamente: <strong>{{ implode(' · ', $data['group_names']) }}</strong>. Cada curso se guardará en el grupo identificado en la distribución.</div>
+            <input type="hidden" name="group_name" value="{{ $data['group_names'][0] }}">
+        @else
+            <input type="hidden" name="group_name" value="Grupo principal">
+            <div class="alert alert-info">No se encontró un nombre de grupo en el archivo. Se utilizará "Grupo principal" sin pedirte que lo escribas.</div>
+        @endif
+        <div><label>Ciclo que se creará o reutilizará</label><input class="field" value="{{ $data['academic_year'] }} · {{ $data['cycle_code'] }}" disabled></div>
         @if($data['schedule_count'] > 0)
-            <div class="alert alert-info mt-16">Se importarán {{ $data['schedule_count'] }} bloques semanales. Al confirmar, el sistema calculará solo horas síncronas y generará una sesión por fecha efectiva de clase. Los bloques asincrónicos se guardan como referencia y no generan sesiones.</div>
+            <div class="alert alert-info mt-16">Se importarán {{ $data['schedule_count'] }} bloques horarios. Solo las clases síncronas se contarán como horas de enseñanza y generarán sesiones; los bloques asincrónicos se conservarán sin crear sesiones.</div>
         @else
             <div class="alert alert-warning mt-16">No se detectaron bloques en la hoja Horarios. El ciclo y los cursos se pueden importar, pero deberás configurar los horarios de cada modalidad después.</div>
         @endif
