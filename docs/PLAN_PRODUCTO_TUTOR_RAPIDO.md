@@ -128,7 +128,7 @@ La generación reutilizará las plantillas oficiales disponibles en system_files
 7. Validar con reglas de dominio, referencias a página y consistencia de horas.
 8. Presentar excepciones y guardar el resultado vinculado al archivo original.
 
-La integración de IA llamará a la API desde el backend con una clave privada en .env. El modelo, versión de prompt, límite de salida y tiempo de espera serán configurables. Se utilizará la API actual de Responses y salidas estructuradas, no un flujo externo de ChatGPT ni la API heredada de Assistants.
+La integración de IA llamará a la API desde el backend con una clave privada en .env. El modelo, versión de prompt, límite de salida y tiempo de espera serán configurables. Se utilizará OpenRouter Responses API y salidas JSON estructuradas, no un flujo externo de ChatGPT ni la API heredada de Assistants. El proveedor y el modelo se configuran desde OPENROUTER_* en .env; el valor inicial openrouter/free selecciona modelos gratuitos compatibles. Para PDF se usa Cloudflare AI como parser sin coste adicional; Mistral OCR queda desactivado porque tiene tarifa por página.
 
 ### Datos curriculares requeridos
 
