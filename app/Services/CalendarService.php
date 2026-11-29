@@ -216,6 +216,93 @@ class CalendarService
      * The workload distribution still defines which time segments are
      * synchronous; only exact CLASS segment matches may create a session.
      */
+    /**
+     * Pure schedule matching step used by Blackboard imports and its tests.
+     * The caller must load the modality's assignment (course/group) and schedules.
+     */
+    public function blackboardCandidates(CourseModality $modality, array $events): array
+    {
+                $assignment = $modality->assignment;
+                $course = $assignment->course;
+                $groupName = mb_strtoupper(trim((string) $assignment->group->name));
+                $courseCode = mb_strtoupper(trim((string) $course->code));
+        
+                $schedules = $modality->schedules
+                    ->where('block_type', 'CLASS')
+                    ->values();
+        
+                $candidates = [];
+                $ignoredAsync = 0;
+                $ignoredUnmatched = 0;
+                $timeConflicts = 0;
+        
+                foreach ($events as $event) {
+                    if (($event['match_status'] ?? null) !== 'matched') {
+                        $ignoredUnmatched++;
+                        continue;
+                    }
+        
+                    if (
+                        mb_strtoupper(trim((string) ($event['matched_group'] ?? ''))) !== $groupName
+                        || mb_strtoupper(trim((string) ($event['matched_course_code'] ?? ''))) !== $courseCode
+                        || strtoupper((string) ($event['matched_modality'] ?? '')) !== $modality->modality
+                    ) {
+                        continue;
+                    }
+        
+                    if (($event['is_async'] ?? false) || ($event['matched_block_type'] ?? null) === 'ASYNC') {
+                        $ignoredAsync++;
+                        continue;
+                    }
+        
+                    if (!empty($event['all_day']) || empty($event['start_time']) || empty($event['end_time'])) {
+                        $timeConflicts++;
+                        continue;
+                    }
+        
+                    $schedule = $schedules->first(fn ($item) =>
+                        (int) $item->day_of_week === (int) ($event['day_of_week'] ?? 0)
+                        && substr((string) $item->start_time, 0, 5) === $event['start_time']
+                        && substr((string) $item->end_time, 0, 5) === $event['end_time']
+                    );
+        
+                    if (!$schedule) {
+                        $timeConflicts++;
+                        continue;
+                    }
+        
+                    $date = (string) ($event['date'] ?? '');
+                    if (
+                        !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)
+                        || $date < $modality->start_date->toDateString()
+                        || $date > $modality->end_date->toDateString()
+                    ) {
+                        $timeConflicts++;
+                        continue;
+                    }
+        
+                    $duration = max(0, (int) ((strtotime($event['end_time']) - strtotime($event['start_time'])) / 60));
+                    if ($duration === 0) {
+                        $timeConflicts++;
+                        continue;
+                    }
+        
+                    $candidates[] = [
+                        'schedule' => $schedule,
+                        'date' => $date,
+                        'duration' => $duration,
+                    ];
+                }
+        
+        
+        return [
+            'candidates' => $candidates,
+            'ignored_async' => $ignoredAsync,
+            'ignored_unmatched' => $ignoredUnmatched,
+            'time_conflicts' => $timeConflicts,
+        ];
+    }
+
     public function rebuildFromBlackboardEvents(CourseModality $modality, array $events): array
     {
         if (!$modality->active || !$modality->start_date || !$modality->end_date) {
@@ -230,76 +317,11 @@ class CalendarService
             'curriculum.weeks.task.operations',
             'curriculum.weeks.contentItems',
         ])->firstOrFail();
-        $course = $assignment->course;
-        $groupName = mb_strtoupper(trim((string) $assignment->group->name));
-        $courseCode = mb_strtoupper(trim((string) $course->code));
-
-        $schedules = $modality->schedules
-            ->where('block_type', 'CLASS')
-            ->values();
-
-        $candidates = [];
-        $ignoredAsync = 0;
-        $ignoredUnmatched = 0;
-        $timeConflicts = 0;
-
-        foreach ($events as $event) {
-            if (($event['match_status'] ?? null) !== 'matched') {
-                $ignoredUnmatched++;
-                continue;
-            }
-
-            if (
-                mb_strtoupper(trim((string) ($event['matched_group'] ?? ''))) !== $groupName
-                || mb_strtoupper(trim((string) ($event['matched_course_code'] ?? ''))) !== $courseCode
-                || strtoupper((string) ($event['matched_modality'] ?? '')) !== $modality->modality
-            ) {
-                continue;
-            }
-
-            if (($event['is_async'] ?? false) || ($event['matched_block_type'] ?? null) === 'ASYNC') {
-                $ignoredAsync++;
-                continue;
-            }
-
-            if (!empty($event['all_day']) || empty($event['start_time']) || empty($event['end_time'])) {
-                $timeConflicts++;
-                continue;
-            }
-
-            $schedule = $schedules->first(fn ($item) =>
-                (int) $item->day_of_week === (int) ($event['day_of_week'] ?? 0)
-                && substr((string) $item->start_time, 0, 5) === $event['start_time']
-                && substr((string) $item->end_time, 0, 5) === $event['end_time']
-            );
-
-            if (!$schedule) {
-                $timeConflicts++;
-                continue;
-            }
-
-            $date = (string) ($event['date'] ?? '');
-            if (
-                !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)
-                || $date < $modality->start_date->toDateString()
-                || $date > $modality->end_date->toDateString()
-            ) {
-                $timeConflicts++;
-                continue;
-            }
-
-            $duration = max(0, (int) ((strtotime($event['end_time']) - strtotime($event['start_time'])) / 60));
-            if ($duration === 0) {
-                $timeConflicts++;
-                continue;
-            }
-
-            $candidates[] = [
-                'schedule' => $schedule,
-                'date' => $date,
-                'duration' => $duration,
-            ];
-        }
+        $matchSummary = $this->blackboardCandidates($modality, $events);
+        $candidates = $matchSummary['candidates'];
+        $ignoredAsync = $matchSummary['ignored_async'];
+        $ignoredUnmatched = $matchSummary['ignored_unmatched'];
+        $timeConflicts = $matchSummary['time_conflicts'];
 
         if (!$candidates) {
             // No destructive change when the feed cannot be matched. Keep the
