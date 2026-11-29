@@ -23,7 +23,7 @@ class CourseDistributionImportServiceTest extends TestCase
         ];
 
         foreach ($courseHeaders as $index => $header) {
-            $courses->setCellValue(\\PhpOffice\\PhpSpreadsheet\\Cell\\Coordinate::stringFromColumnIndex($index + 1).'1', $header);
+            $courses->setCellValue(\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($index + 1).'1', $header);
         }
 
         $courseValues = [
@@ -39,7 +39,7 @@ class CourseDistributionImportServiceTest extends TestCase
         ];
 
         foreach ($courseValues as $index => $value) {
-            $courses->setCellValue(\\PhpOffice\\PhpSpreadsheet\\Cell\\Coordinate::stringFromColumnIndex($index + 1).'2', $value);
+            $courses->setCellValue(\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($index + 1).'2', $value);
         }
 
         $schedules = $spreadsheet->createSheet();
@@ -51,7 +51,7 @@ class CourseDistributionImportServiceTest extends TestCase
         ];
 
         foreach ($headers as $index => $header) {
-            $schedules->setCellValue(\\PhpOffice\\PhpSpreadsheet\\Cell\\Coordinate::stringFromColumnIndex($index + 1).'1', $header);
+            $schedules->setCellValue(\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($index + 1).'1', $header);
         }
 
         $rows = [
@@ -62,7 +62,7 @@ class CourseDistributionImportServiceTest extends TestCase
 
         foreach ($rows as $rowIndex => $row) {
             foreach ($row as $columnIndex => $value) {
-                $schedules->setCellValue(\\PhpOffice\\PhpSpreadsheet\\Cell\\Coordinate::stringFromColumnIndex($columnIndex + 1).($rowIndex + 2), $value);
+                $schedules->setCellValue(\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($columnIndex + 1).($rowIndex + 2), $value);
             }
         }
 
@@ -109,25 +109,25 @@ class CourseDistributionImportServiceTest extends TestCase
             'BLOQUE TALLER', 'BLOQUE', 'NRC TALLER', 'FECHA',
         ];
         foreach ($courseHeaders as $index => $header) {
-            $courses->setCellValue(\\PhpOffice\\PhpSpreadsheet\\Cell\\Coordinate::stringFromColumnIndex($index + 1).'1', $header);
+            $courses->setCellValue(\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($index + 1).'1', $header);
         }
         $courseValues = [
             'BASE DE DATOS', '202620-PIAD-225', '', '11524', '', '', '',
             '17/08/2026 al 06/12/2026',
         ];
         foreach ($courseValues as $index => $value) {
-            $courses->setCellValue(\\PhpOffice\\PhpSpreadsheet\\Cell\\Coordinate::stringFromColumnIndex($index + 1).'2', $value);
+            $courses->setCellValue(\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($index + 1).'2', $value);
         }
 
         $schedules = $spreadsheet->createSheet();
         $schedules->setTitle('Horarios');
         $headers = ['CODIGO', 'MODALIDAD', 'NRC', 'DIA', 'DESDE', 'HASTA', 'TIPO', 'AMBIENTE'];
         foreach ($headers as $index => $header) {
-            $schedules->setCellValue(\\PhpOffice\\PhpSpreadsheet\\Cell\\Coordinate::stringFromColumnIndex($index + 1).'1', $header);
+            $schedules->setCellValue(\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($index + 1).'1', $header);
         }
         $row = ['202620-PIAD-225', 'TEC', '11524', 'VIERNES', '09:00', '12:00', 'TEORIA', 'AULA 213'];
         foreach ($row as $index => $value) {
-            $schedules->setCellValue(\\PhpOffice\\PhpSpreadsheet\\Cell\\Coordinate::stringFromColumnIndex($index + 1).'2', $value);
+            $schedules->setCellValue(\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($index + 1).'2', $value);
         }
 
         $path = tempnam(sys_get_temp_dir(), 'distribution-').'.xlsx';
