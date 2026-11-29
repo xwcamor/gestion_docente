@@ -127,7 +127,7 @@ php artisan optimize:clear
 
 Estos comandos no eliminan los ciclos, grupos, alumnos ni documentos existentes. Los dos seeders agregan el catálogo institucional SENATI y la instantánea de 47 secciones/NRC observadas en Blackboard. La importación queda en el catálogo de referencia; los NRC todavía deben asociarse a los grupos reales y no genera horarios lectivos ficticios.
 
-Los Excel oficiales TEC/TAL todavía deben cargarse como archivos reales en la configuración de plantillas. No se incluyen archivos de plantilla inventados.
+Las plantillas reales de control de avance ya están versionadas en `system_files/3.PDSD-234_REGISTRO FORMACION TEORICA.xlsx` y `system_files/3.PDSD-234_REGISTRO FORMACION PRÁCTICA.xlsx`; `InstitutionalExcelService` las utiliza directamente. Los formatos de Plan de sesión se construyen sobre la estructura institucional existente. Antes de cerrar el MVP falta comparar celda por celda los cuatro resultados TEC/TALL con los formatos oficiales y validar su descarga en Laragon.
 
 **No ejecutes migrate:fresh en una base que contenga información que debas conservar.**
 
@@ -408,11 +408,11 @@ https://github.com/xwcamor/gestion_docente
 
 ## Importar cursos desde Excel institucional
 
-En **Cargas laborales → Importar carga laboral**, descarga la plantilla y completa las hojas **Cursos** y **Horarios**. En Cursos utiliza CURSO, CODIGO, BLOQUE TEC, NRC TEC, BLOQUE TALLER, BLOQUE, NRC TALLER, FECHA TEC y FECHA TALLER. Cada modalidad conserva su propio rango de fechas. Los archivos anteriores con una sola columna FECHA siguen siendo compatibles. En Horarios utiliza CODIGO, MODALIDAD, NRC, DIA, DESDE, HASTA, TIPO, AMBIENTE e INTERVALO SEMANAS (opcional: 1 = cada semana, 2 = cada dos semanas; vacío = 1).
+Como ruta principal, entra a **Preparar periodo** y sube la distribución, la captura y calendario de Blackboard y las mallas PDF. El importador Excel descrito a continuación sigue disponible como compatibilidad cuando no tienes la imagen/PDF original. En ese modo de compatibilidad, Cursos utiliza CURSO, CODIGO, BLOQUE TEC, NRC TEC, BLOQUE TALLER, BLOQUE, NRC TALLER, FECHA TEC y FECHA TALLER. Cada modalidad conserva su rango de fechas independiente. En Horarios se agregan DIA, DESDE, HASTA, TIPO, AMBIENTE, INTERVALO SEMANAS y BLOQUE HORARIO (CLASE/ASINCRONICA). Los archivos antiguos que no incluyen BLOQUE HORARIO se interpretan como CLASE.
 
 La importación crea o reutiliza el ciclo y el grupo indicado, registra cada curso, conserva TEC/TALL como modalidades independientes y asocia cada bloque horario mediante CODIGO + MODALIDAD. Se puede volver a importar el mismo archivo al mismo grupo sin duplicar asignaciones ni modalidades; los horarios manuales que ya existían se conservan.
 
-El ciclo se reconoce desde el patrón `202620-PIAD-...` en CODIGO (año + ciclo). Las horas usan formato HH:MM y bloques de 15 minutos. La vista previa muestra los bloques detectados; si hay errores, no permite confirmar hasta corregir el archivo. Al confirmar, calcula horas síncronas y genera una sesión por fecha efectiva; los bloques asincrónicos no generan sesiones. Los feriados no se descuentan en este MVP.
+El ciclo se reconoce desde el patrón `202620-PIAD-...` en CODIGO (año + ciclo). Las horas usan formato HH:MM y bloques de 15 minutos. La vista previa muestra los bloques detectados; si hay errores, no permite confirmar hasta corregir el archivo. Solo las horas CLASE cuentan como enseñanza síncrona y generan sesiones. Los bloques ASINCRONICA se conservan sin crear sesiones. Los feriados no se descuentan en este MVP.
 
 Al retirar un curso de un grupo, el curso y las mallas históricas del catálogo no se eliminan. Si ya no existe ninguna asignación de ese curso en otros grupos, su versión activa se archiva (`is_active=false`) para que una futura alta del mismo código no la vincule automáticamente. Si el curso sigue asignado en otro grupo, la malla permanece disponible. Al eliminar un grupo se aplica la misma regla a cada curso que contenía. La migración correctiva también archiva los casos que ya estaban sin asignaciones antes de actualizar el sistema.
 
