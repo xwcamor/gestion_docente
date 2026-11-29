@@ -138,13 +138,16 @@ Las plantillas reales de control de avance ya están versionadas en `system_file
 Para que el análisis del PDF se realice dentro de Gestión Docente sin copiar prompts ni pegar JSON, configura en el `.env` del servidor:
 
 ```dotenv
-OPENAI_API_KEY=tu_clave_de_api
-OPENAI_MODEL=gpt-6.2-astra
-OPENAI_BASE_URL=https://api.openai.com/v1
-OPENAI_TIMEOUT=180
+OPENROUTER_API_KEY=tu_clave_de_openrouter
+OPENROUTER_MODEL=openrouter/free
+OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
+OPENROUTER_TIMEOUT=180
+OPENROUTER_HTTP_REFERER=${APP_URL}
+OPENROUTER_APP_NAME="Gestion Docente"
+OPENROUTER_PDF_ENGINE=cloudflare-ai
 ```
 
-Después ejecuta `php artisan optimize:clear`. La clave permanece en el backend y no se entrega al navegador. En **Preparar periodo** puedes subir varias mallas PDF junto con la distribución; cada PDF se analiza, se intenta asociar por código/nombre y solo una coincidencia única se importa automáticamente al curso. Si más de un PDF puede corresponder al mismo curso, el sistema los marca como ambiguos y no sobrescribe la malla existente. Si la clave no está configurada o falla el servicio, no se crea una malla falsa: el archivo queda como pendiente y el flujo manual individual continúa disponible. Para la distribución, el análisis visual acepta PDF/PNG/JPG/WEBP; también puedes adjuntar la captura de cursos de Blackboard para reconocer nombre, código y NRC.
+Después ejecuta `php artisan optimize:clear`. La clave permanece en el backend y no se entrega al navegador. `openrouter/free` enruta a modelos gratuitos con visión cuando la solicitud contiene imágenes; `cloudflare-ai` procesa los PDF sin usar el motor Mistral OCR de pago. El plan gratuito tiene límites de solicitudes y disponibilidad, por lo que una importación extensa puede requerir dividir archivos o esperar al restablecimiento del límite. En **Preparar periodo** puedes subir varias mallas PDF junto con la distribución; cada PDF se analiza, se intenta asociar por código/nombre y solo una coincidencia única se importa automáticamente al curso. Si más de un PDF puede corresponder al mismo curso, el sistema los marca como ambiguos y no sobrescribe la malla existente. Si la clave no está configurada o falla el servicio, no se crea una malla falsa: el archivo queda como pendiente y el flujo manual individual continúa disponible. Para la distribución, el análisis visual acepta PDF/PNG/JPG/WEBP; también puedes adjuntar la captura de cursos de Blackboard para reconocer nombre, código y NRC.
 
 ### Importación Blackboard y horas asincrónicas
 
