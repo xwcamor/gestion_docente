@@ -133,7 +133,8 @@ class OpenAIResponsesClientTest extends TestCase
                 );
                 self::fail('Se esperaba una excepción de validación.');
             } catch (ValidationException $exception) {
-                self::assertStringContainsString('límite', mb_strtolower($exception->getMessage()));
+                $messages = collect($exception->errors())->flatten()->implode(' ');
+                self::assertStringContainsString('límite', mb_strtolower($messages));
             }
         } finally {
             @unlink($path);
