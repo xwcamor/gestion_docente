@@ -144,7 +144,11 @@ OPENAI_BASE_URL=https://api.openai.com/v1
 OPENAI_TIMEOUT=180
 ```
 
-Después ejecuta `php artisan optimize:clear`. La clave permanece en el backend y no se entrega al navegador. El análisis automático procesa un PDF por asignación y abre la vista previa para revisar antes de importarlo. Si la clave no está configurada o falla el servicio, el sistema conserva un modo alternativo manual. La importación masiva de varios PDF a partir del árbol, la lectura de imágenes de distribución y el cruce automático con Blackboard siguen en desarrollo.
+Después ejecuta `php artisan optimize:clear`. La clave permanece en el backend y no se entrega al navegador. En **Preparar periodo** puedes subir varias mallas PDF junto con la distribución; cada PDF se analiza, se intenta asociar por código/nombre y solo una coincidencia única se importa automáticamente al curso. Si más de un PDF puede corresponder al mismo curso, el sistema los marca como ambiguos y no sobrescribe la malla existente. Si la clave no está configurada o falla el servicio, no se crea una malla falsa: el archivo queda como pendiente y el flujo manual individual continúa disponible. Para la distribución, el análisis visual acepta PDF/PNG/JPG/WEBP; también puedes adjuntar la captura de cursos de Blackboard para reconocer nombre, código y NRC.
+
+### Importación Blackboard y horas asincrónicas
+
+El flujo de distribución acepta un calendario Blackboard `.ics` opcional. El analizador expande eventos únicos y repeticiones diarias/semanales, convierte UTC a la zona horaria institucional y conserva excepciones EXDATE/RDATE. Antes de crear sesiones, cada evento debe coincidir de forma única con grupo, curso, modalidad, día y horas síncronas. Si no hay coincidencia exacta, el calendario previo se conserva y se muestra una advertencia. Los bloques `ASYNC` de la distribución se guardan como referencia y no crean sesiones ni suman a `total_hours`. Las fechas creadas desde ICS se consolidan en una sesión por día con la suma de solo minutos síncronos.
 
 ## Producto principal: herramienta rápida del tutor
 
