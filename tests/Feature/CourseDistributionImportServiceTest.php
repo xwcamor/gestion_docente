@@ -88,6 +88,7 @@ class CourseDistributionImportServiceTest extends TestCase
         self::assertSame('20', $result['cycle_code']);
         self::assertSame(1, $result['course_count']);
         self::assertSame(2, $result['modality_count']);
+        self::assertSame([], $result['errors'], implode("\n", $result['errors']));
         self::assertSame(3, $result['schedule_count']);
 
         $tall = collect($result['rows'][0]['modalities'])->firstWhere('type', 'TALL');
@@ -147,6 +148,7 @@ class CourseDistributionImportServiceTest extends TestCase
             @unlink($path);
         }
 
+        self::assertSame([], $result['errors'], implode("\n", $result['errors']));
         self::assertSame(
             'CLASS',
             $result['rows'][0]['modalities'][0]['schedules'][0]['block_type']
