@@ -196,6 +196,106 @@ class WorkloadDistributionImportService
         ];
     }
 
+    /**
+     * Match Blackboard events to the recognized workload by NRC, course code,
+     * course name, and then exact weekday/time. Ambiguous matches stay visible
+     * as exceptions instead of being assigned to the wrong group.
+     */
+    public function matchCalendarEvents(array $data, array $events): array
+    {
+        foreach ($events as &$event) {
+            $eventText = $this->searchText(implode(' ', [
+                $event['summary'] ?? '',
+                $event['description'] ?? '',
+                $event['location'] ?? '',
+            ]));
+            $candidates = [];
+
+            foreach ($data['rows'] ?? [] as $row) {
+                $courseText = $this->searchText(implode(' ', [
+                    $row['code'] ?? '',
+                    $row['source_code'] ?? '',
+                    $row['name'] ?? '',
+                ]));
+
+                $matchedNrc = [];
+                foreach ($row['modalities'] ?? [] as $modality) {
+                    $nrc = $this->searchText((string) ($modality['nrc'] ?? ''));
+                    if ($nrc !== '' && preg_match('/(?:^| )'.preg_quote($nrc, '/').'(?: |$)/', $eventText)) {
+                        $matchedNrc[] = $modality;
+                    }
+                }
+
+                $identityMatches = $matchedNrc;
+                if (!$identityMatches && $courseText !== '' && str_contains($eventText, $courseText)) {
+                    $identityMatches = $row['modalities'] ?? [];
+                }
+
+                if (!$identityMatches) {
+                    $shortCode = $this->searchText((string) ($row['code'] ?? ''));
+                    if (strlen($shortCode) >= 7 && str_contains($eventText, $shortCode)) {
+                        $identityMatches = $row['modalities'] ?? [];
+                    }
+                }
+
+                foreach ($identityMatches as $modality) {
+                    $scheduleMatches = collect($modality['schedules'] ?? [])->filter(function ($schedule) use ($event) {
+                        return (int) ($schedule['day_of_week'] ?? 0) === (int) ($event['day_of_week'] ?? 0)
+                            && ($schedule['start_time'] ?? null) === ($event['start_time'] ?? null)
+                            && ($schedule['end_time'] ?? null) === ($event['end_time'] ?? null);
+                    });
+
+                    if (count($identityMatches) > 1 && $scheduleMatches->isEmpty()) {
+                        continue;
+                    }
+
+                    $matchingSchedule = $scheduleMatches->first();
+                    $candidates[] = [
+                        'group_name' => $row['group_name'] ?? 'Grupo principal',
+                        'course_name' => $row['name'] ?? '',
+                        'course_code' => $row['code'] ?? '',
+                        'modality' => $modality['type'] ?? null,
+                        'block_type' => $matchingSchedule['block_type'] ?? null,
+                        'match_reason' => $matchedNrc ? 'NRC' : ($matchingSchedule ? 'CODIGO + HORARIO' : 'CODIGO/NOMBRE'),
+                    ];
+                }
+            }
+
+            if (count($candidates) === 1) {
+                $match = $candidates[0];
+                $event['match_status'] = 'matched';
+                $event['matched_group'] = $match['group_name'];
+                $event['matched_course'] = $match['course_name'];
+                $event['matched_course_code'] = $match['course_code'];
+                $event['matched_modality'] = $match['modality'];
+                $event['matched_block_type'] = $match['block_type'] ?: 'CLASS';
+                $event['match_reason'] = $match['match_reason'];
+                $event['is_async'] = $match['block_type'] === 'ASYNC'
+                    || str_contains($eventText, 'asincron')
+                    || str_contains($eventText, 'async');
+            } elseif (count($candidates) > 1) {
+                $event['match_status'] = 'ambiguous';
+                $event['match_candidates'] = array_values($candidates);
+                $event['is_async'] = str_contains($eventText, 'asincron')
+                    || str_contains($eventText, 'async');
+            } else {
+                $event['match_status'] = 'unmatched';
+                $event['is_async'] = str_contains($eventText, 'asincron')
+                    || str_contains($eventText, 'async');
+            }
+        }
+        unset($event);
+
+        return $events;
+    }
+
+    private function searchText(string $value): string
+    {
+        $value = mb_strtolower(trim($value));
+        $value = strtr($value, ['á'=>'a','é'=>'e','í'=>'i','ó'=>'o','ú'=>'u','ñ'=>'n']);
+        return trim((string) preg_replace('/[^a-z0-9]+/u', ' ', $value));
+    }
+
     private function assertNoOverlap(array $schedules, string $course, string $modality, array &$warnings): void
     {
         foreach (collect($schedules)->groupBy('day_of_week') as $day => $blocks) {
