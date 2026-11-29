@@ -34,6 +34,13 @@ class BulkCurriculumImportService
             ]);
         }
 
+        $totalBytes = array_sum(array_map(fn ($file) => (int) $file->getSize(), $files));
+        if ($totalBytes > 100 * 1024 * 1024) {
+            throw ValidationException::withMessages([
+                'curriculum_pdfs' => 'El total de las mallas no debe superar los 100 MB por importación.',
+            ]);
+        }
+
         $results = [];
         $seenHashes = [];
 
@@ -180,7 +187,7 @@ class BulkCurriculumImportService
         }
     }
 
-    private function matchCourse(array $payload, string $filename, array $rows): array
+    public function matchCourse(array $payload, string $filename, array $rows): array
     {
         $metadata = is_array($payload['metadata'] ?? null) ? $payload['metadata'] : [];
         $identifiers = [
