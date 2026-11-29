@@ -175,32 +175,32 @@ No duplicar cursos, grupos, NRC ni sesiones al importar dos veces los mismos arc
 - [x] Implementar un analizador preliminar de .ics con eventos únicos y RRULE DAILY/WEEKLY.
 - [x] Procesar DTSTART, DTEND/DURATION, TZID, BYDAY, INTERVAL, UNTIL, COUNT, EXDATE, RDATE, UID, SUMMARY, DESCRIPTION, LOCATION y STATUS.
 - [ ] Añadir soporte completo a RECURRENCE-ID y sustituciones de ocurrencias individuales.
-- [ ] Resolver eventos contra cursos/NRC de la distribución y la captura de Blackboard.
+- [x] Resolver eventos por NRC/código/nombre y comprobar grupo, curso, modalidad, día y tramo exacto antes de convertirlos en clase.
 - [ ] Guardar fuente, UID, evento original y recurrencia.
 - [ ] Detectar eventos duplicados, no asociados, cancelaciones y conflictos.
 - [ ] Probar con un archivo .ics real exportado por el tutor.
 
 ### Fase 2 — Lectura visual de distribución de carga
-- [ ] Permitir imagen, PDF y Excel en la misma pantalla.
-- [ ] Extraer encabezados, fechas, curso/grupo y grilla horaria.
+- [x] Permitir imagen, PDF y Excel en la misma pantalla.
+- [x] Extraer encabezados, fechas, curso/grupo y grilla horaria mediante análisis visual y normalización al modelo de importación.
 - [x] Admitir en el importador Excel un campo BLOQUE HORARIO=CLASE/ASINCRONICA; los archivos antiguos sin la columna siguen siendo CLASE.
-- [ ] Identificar mediante visión los bloques explícitamente rotulados como asincrónicos en las imágenes.
+- [x] Clasificar como ASYNC los tramos explícitamente rotulados como horas asincrónicas; nunca inferirlo desde un espacio libre.
 - [ ] Comparar la grilla con eventos Blackboard.
 - [ ] Señalar tramos ilegibles o incompatibles sin inventar horarios.
 - [ ] Incorporar pruebas con las imágenes reales de la distribución.
 
 ### Fase 3 — Importación masiva curricular
-- [ ] Permitir múltiples PDF en una sola operación.
-- [ ] Asociarlos por código/nombre de curso y contexto de grupo.
-- [ ] Integrar extracción tradicional y análisis visual para documentos escaneados.
-- [x] Integrar análisis backend para un PDF por asignación con Responses API y validación del esquema versionado.
+- [x] Permitir hasta 30 PDF en una importación de periodo, con límite total de 100 MB.
+- [x] Asociar automáticamente por código/nombre cuando la coincidencia sea única; mantener ambigüedades y duplicados sin importar.
+- [x] Combinar extracción de texto del PDF y análisis multimodal del archivo original; validar el esquema antes de guardarlo.
+- [x] Integrar análisis backend de varios PDF en una importación de periodo con Responses API y validación del esquema versionado.
 - [x] Generar internamente el esquema JSON validado sin exigir que el tutor lo copie o lo pegue.
 - [x] Dejar el flujo externo de prompt como alternativa si la API no está configurada o falla.
 - [ ] Validar HT/HO, temas, semanas, horas y páginas de origen.
 
 ### Fase 4 — Construcción automática del árbol
-- [ ] Crear/actualizar periodo, grupos, cursos y modalidades según fuentes.
-- [ ] Asociar curso y PDF sin crear duplicados entre grupos.
+- [x] Crear o reutilizar periodo, varios grupos, cursos y modalidades desde la distribución reconocida.
+- [x] Asociar PDF al curso con coincidencia única y reutilizar la misma malla del curso en sus grupos; los duplicados de origen son idempotentes.
 - [ ] Mantener calendario propio por grupo y modalidad.
 - [ ] Presentar solo excepciones de asociación o contradicciones de datos.
 - [ ] Registrar procedencia y estado de cada dato importado.
@@ -208,10 +208,10 @@ No duplicar cursos, grupos, NRC ni sesiones al importar dos veces los mismos arc
 ### Fase 5 — Calendario definitivo
 - [ ] Distinguir eventos únicos y recurrencias reales.
 - [ ] Conservar la primera ocurrencia como ancla de cada repetición.
-- [ ] Consolidar los tramos síncronos del mismo día en una sola sesión.
-- [ ] Excluir totalmente la asincronía de sesiones y documentos.
+- [x] Consolidar los tramos síncronos coincidentes del mismo día en una sola sesión diaria con minutos síncronos sumados.
+- [x] Excluir la asincronía de horas lectivas, sesiones y generación de documentos de clase.
 - [ ] Reimportar con actualización idempotente y sin borrar contenido del tutor.
-- [ ] Omitir feriados en esta versión.
+- [x] No descontar feriados en este MVP.
 
 ### Fase 6 — Excel institucional
 - [ ] Verificar campos y celdas de las plantillas oficiales de plan TEC/TALL.
@@ -237,6 +237,12 @@ No duplicar cursos, grupos, NRC ni sesiones al importar dos veces los mismos arc
 - [ ] Pruebas automatizadas de parsing ICS, imagen, PDF, deduplicación, solapamiento, zona horaria y generación Excel.
 - [ ] Validación manual en Laragon + MySQL con la carga real del periodo.
 - [ ] Respaldo antes de cada migración y no ejecutar migrate:fresh sobre datos reales.
+
+## Estado de implementación al 29 de noviembre de 2026
+
+La primera integración de importación está conectada a la vista principal: distribución (imagen/PDF/Excel), captura opcional de cursos Blackboard, calendario .ics y varios PDF curriculares. Los cursos y grupos se normalizan; los PDF se procesan en el backend. Las fechas Blackboard solo se convierten en sesiones cuando el evento se asocia de forma única y coincide exactamente con el bloque síncrono de la modalidad. La asincronía se excluye.
+
+**El MVP aún no está terminado:** falta validar con el archivo .ics real del tutor y con su distribución completa en Laragon/MySQL. También falta almacenar de forma persistente la procedencia/UID de cada evento, implementar RECURRENCE-ID, resolver asociaciones ambiguas en una pantalla compacta y revisar celda por celda los cuatro Excel oficiales TEC/TALL.
 
 ## 8. Criterios de aceptación del producto
 
