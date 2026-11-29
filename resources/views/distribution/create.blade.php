@@ -18,6 +18,13 @@
         @error('file')<p class="field-error">{{ $message }}</p>@enderror
         <p class="help">La imagen/PDF se analiza automáticamente con IA. Para usar un Excel, la hoja Horarios admite BLOQUE HORARIO = CLASE o ASINCRONICA.</p>
         <div class="form-field mt-16">
+            <label for="curriculum_pdfs">Mallas curriculares PDF <span class="muted">opcional · varias a la vez</span></label>
+            <input class="field" type="file" id="curriculum_pdfs" name="curriculum_pdfs[]" accept=".pdf,application/pdf" multiple>
+            @error('curriculum_pdfs')<p class="field-error">{{ $message }}</p>@enderror
+            @error('curriculum_pdfs.*')<p class="field-error">{{ $message }}</p>@enderror
+            <p class="help">Sube todas las mallas del periodo. Se analizarán, asociarán por código/nombre y se importarán solo cuando la coincidencia sea única.</p>
+        </div>
+        <div class="form-field mt-16">
             <label for="blackboard_screenshot">Captura de cursos de Blackboard <span class="muted">opcional</span></label>
             <input class="field" type="file" id="blackboard_screenshot" name="blackboard_screenshot" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp">
             @error('blackboard_screenshot')<p class="field-error">{{ $message }}</p>@enderror
