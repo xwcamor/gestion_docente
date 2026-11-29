@@ -441,12 +441,12 @@ class CourseDistributionImportController extends Controller
                         try {
                             $payloadPath = $draft['payload_path'] ?? null;
                             if (!$payloadPath || !Storage::disk('local')->exists($payloadPath)) {
-                                throw new \RuntimeException('No se encontró el resultado temporal de la malla.');
+                                throw new RuntimeException('No se encontró el resultado temporal de la malla.');
                             }
 
                             $payload = json_decode(Storage::disk('local')->get($payloadPath), true, 512, JSON_THROW_ON_ERROR);
                             if (!is_array($payload)) {
-                                throw new \RuntimeException('La malla temporal no tiene una estructura válida.');
+                                throw new RuntimeException('La malla temporal no tiene una estructura válida.');
                             }
 
                             $source = $draft['source'] ?? [];
