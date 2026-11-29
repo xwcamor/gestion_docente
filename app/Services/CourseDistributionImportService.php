@@ -325,8 +325,8 @@ class CourseDistributionImportService
             }
 
             $instructionType = match ($instructionText) {
-                'TEORIA', 'THEORY' => 'THEORY',
-                'TALLER', 'PRACTICA', 'PRACTICA DE TALLER', 'LAB', 'LABORATORIO' => 'LAB',
+                'teoria', 'theory' => 'THEORY',
+                'taller', 'practica', 'practica de taller', 'lab', 'laboratorio' => 'LAB',
                 default => null,
             };
 
