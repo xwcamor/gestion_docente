@@ -11,21 +11,28 @@ class WorkloadDistributionImportService
     {
     }
 
-    public function analyze(UploadedFile $file): array
+    public function analyze(UploadedFile $file, ?UploadedFile $blackboardScreenshot = null): array
     {
-        $mime = $file->getMimeType() ?: 'application/octet-stream';
-        if (!in_array($mime, ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'], true)) {
-            throw ValidationException::withMessages([
-                'file' => 'La distribución debe ser una imagen PNG/JPG/WEBP o un PDF.',
-            ]);
+        $sources = [];
+        foreach (array_filter([$file, $blackboardScreenshot]) as $source) {
+            $mime = $source->getMimeType() ?: 'application/octet-stream';
+            if (!in_array($mime, ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'], true)) {
+                throw ValidationException::withMessages([
+                    'file' => 'La distribución y la captura de cursos deben ser PDF, JPG, PNG o WEBP.',
+                ]);
+            }
+
+            $sources[] = [
+                'path' => $source->getRealPath(),
+                'mime_type' => $mime,
+                'filename' => $source->getClientOriginalName(),
+            ];
         }
 
-        $prompt = $this->instructions();
-        $payload = $this->openAI->analyzeFile(
-            $file->getRealPath(),
-            $mime,
-            $file->getClientOriginalName(),
-            $prompt
+        $payload = $this->openAI->analyzeFiles(
+            $sources,
+            $this->instructions(count($sources) > 1),
+            'file'
         );
 
         return $this->normalizePayload($payload);
@@ -356,10 +363,14 @@ class WorkloadDistributionImportService
         return $value === '' ? null : mb_strtoupper(preg_replace('/\.0$/', '', $value));
     }
 
-    private function instructions(): string
+    private function instructions(bool $hasCourseScreenshot = false): string
     {
-        return <<<'PROMPT'
-Actúa como un analista de carga horaria académica. Lee la distribución adjunta y devuelve únicamente un objeto JSON válido.
+        $sourceGuidance = $hasCourseScreenshot
+            ? "El primer archivo es la distribución de carga horaria y gobierna días, horas, fechas y bloques. El segundo archivo es una captura de Blackboard con los cursos/secciones; úsala solo para completar o confirmar nombres, códigos, NRC y grupo. Nunca copies una lista de cursos como si fuera el horario."
+            : "El archivo adjunto es la distribución de carga horaria. Usa únicamente los cursos y horarios que se distingan en él.";
+
+        return <<<PROMPT
+Actúa como un analista de carga horaria académica. {$sourceGuidance} Devuelve únicamente un objeto JSON válido.
 
 No inventes nombres, códigos, NRC, grupos, fechas, aulas ni horas. Transcribe solo lo que se vea con suficiente certeza. Si algo está borroso, omítelo y registra una advertencia específica. Si una celda contiene "HORAS ASINCRONAS", clasifica ese tramo como ASYNC; nunca lo etiquetes como clase.
 
