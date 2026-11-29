@@ -84,28 +84,28 @@ class CourseDistributionImportController extends Controller
 
         $schedules = $spreadsheet->createSheet();
         $schedules->setTitle('Horarios');
-        $scheduleHeaders = ['CODIGO', 'MODALIDAD', 'NRC', 'DIA', 'DESDE', 'HASTA', 'TIPO', 'AMBIENTE', 'INTERVALO SEMANAS'];
+        $scheduleHeaders = ['CODIGO', 'MODALIDAD', 'NRC', 'DIA', 'DESDE', 'HASTA', 'TIPO', 'AMBIENTE', 'INTERVALO SEMANAS', 'BLOQUE HORARIO'];
         foreach ($scheduleHeaders as $index => $header) {
             $column = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($index + 1);
             $schedules->setCellValue($column.'1', $header);
         }
-        $schedules->getStyle('A1:I1')->applyFromArray([
+        $schedules->getStyle('A1:J1')->applyFromArray([
             'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 10],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '60796B']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
             'borders' => ['bottom' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => '385548']]],
         ]);
         $schedules->getRowDimension(1)->setRowHeight(30);
-        foreach (['A' => 25, 'B' => 16, 'C' => 16, 'D' => 18, 'E' => 14, 'F' => 14, 'G' => 18, 'H' => 25, 'I' => 19] as $column => $width) {
+        foreach (['A' => 25, 'B' => 16, 'C' => 16, 'D' => 18, 'E' => 14, 'F' => 14, 'G' => 18, 'H' => 25, 'I' => 19, 'J' => 20] as $column => $width) {
             $schedules->getColumnDimension($column)->setWidth($width);
         }
-        $schedules->getStyle('A2:I301')->getNumberFormat()->setFormatCode('@');
-        $schedules->getStyle('A2:H301')->applyFromArray([
+        $schedules->getStyle('A2:J301')->getNumberFormat()->setFormatCode('@');
+        $schedules->getStyle('A2:J301')->applyFromArray([
             'alignment' => ['vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
             'borders' => ['bottom' => ['borderStyle' => Border::BORDER_HAIR, 'color' => ['rgb' => 'DCE5DF']]],
         ]);
         $schedules->freezePane('A2');
-        $schedules->setAutoFilter('A1:I301');
+        $schedules->setAutoFilter('A1:J301');
         $schedules->getTabColor()->setRGB('789184');
 
         $guide = $spreadsheet->createSheet();
@@ -215,6 +215,8 @@ class CourseDistributionImportController extends Controller
             ['HASTA', 'Sí', 'Hora de fin, posterior a DESDE. Usa intervalos de 15 minutos.', '11:00'],
             ['TIPO', 'Sí', 'TEORIA para clases teóricas; TALLER, PRACTICA o LAB para laboratorio/taller.', 'TEORIA'],
             ['AMBIENTE', 'No', 'Aula, laboratorio o ambiente donde se dicta la clase.', 'LAB 105'],
+            ['INTERVALO SEMANAS', 'No', 'Cada cuántas semanas se repite el bloque. Vacío = cada semana.', '2'],
+            ['BLOQUE HORARIO', 'No', 'CLASE o ASINCRONICA. Vacío significa CLASE; la asincronía no genera sesiones.', 'ASINCRONICA'],
         ];
         foreach ($scheduleInstructions as $rowIndex => $row) {
             foreach ($row as $columnIndex => $value) {
@@ -223,13 +225,13 @@ class CourseDistributionImportController extends Controller
             }
             $guide->getRowDimension(26 + $rowIndex)->setRowHeight(34);
         }
-        $guide->getStyle('A26:D33')->applyFromArray([
+        $guide->getStyle('A26:D35')->applyFromArray([
             'alignment' => ['vertical' => Alignment::VERTICAL_TOP, 'wrapText' => true],
             'borders' => ['bottom' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'E1E8E2']]],
         ]);
-        $guide->mergeCells('A35:D35');
-        $guide->setCellValue('A35', 'Ejemplo: si el curso PIAD-224 tiene clases lunes y miércoles de 09:00 a 11:00, registra dos filas en Horarios con el mismo CODIGO, MODALIDAD, NRC, horas, tipo y ambiente; solo cambia DIA.');
-        $guide->getStyle('A35:D35')->getAlignment()->setWrapText(true);
+        $guide->mergeCells('A37:D37');
+        $guide->setCellValue('A37', 'Ejemplo: si el curso PIAD-224 tiene clases lunes y miércoles de 09:00 a 11:00, registra dos filas en Horarios con el mismo CODIGO, MODALIDAD, NRC, horas, tipo y ambiente; solo cambia DIA.');
+        $guide->getStyle('A37:D37')->getAlignment()->setWrapText(true);
         $guide->getRowDimension(35)->setRowHeight(38);
 
         $guide->freezePane('A5');
@@ -348,25 +350,35 @@ class CourseDistributionImportController extends Controller
                             $modalitiesWithExistingSchedules++;
                         } else {
                             $weeklyMinutes = 0;
+                            $hasSynchronousBlocks = false;
                             foreach ($incomingSchedules as $schedule) {
+                                $blockType = $schedule['block_type'] ?? 'CLASS';
+                                $isSynchronous = $blockType === 'CLASS';
+
                                 $modality->schedules()->create([
                                     'day_of_week' => $schedule['day_of_week'],
                                     'start_time' => $schedule['start_time'],
                                     'end_time' => $schedule['end_time'],
-                                    'classroom' => $schedule['classroom'],
-                                    'block_type' => 'CLASS',
-                                    'instruction_type' => $schedule['instruction_type'],
+                                    'classroom' => $isSynchronous ? ($schedule['classroom'] ?? null) : null,
+                                    'block_type' => $blockType,
+                                    'instruction_type' => $schedule['instruction_type'] ?? 'THEORY',
                                     'repeat_interval_weeks' => (int) ($schedule['repeat_interval_weeks'] ?? 1),
                                 ]);
-                                $weeklyMinutes += max(
-                                    0,
-                                    (int) ((strtotime($schedule['end_time']) - strtotime($schedule['start_time'])) / 60)
-                                ) / max(1, (int) ($schedule['repeat_interval_weeks'] ?? 1));
+
+                                if ($isSynchronous) {
+                                    $weeklyMinutes += max(
+                                        0,
+                                        (int) ((strtotime($schedule['end_time']) - strtotime($schedule['start_time'])) / 60)
+                                    ) / max(1, (int) ($schedule['repeat_interval_weeks'] ?? 1));
+                                    $hasSynchronousBlocks = true;
+                                }
+
                                 $scheduleBlocksImported++;
                             }
 
+                            // total_hours represents synchronous teaching time only.
                             $modality->update(['total_hours' => round($weeklyMinutes / 60, 2)]);
-                            if ($modality->start_date && $modality->end_date) {
+                            if ($modality->start_date && $modality->end_date && $hasSynchronousBlocks) {
                                 $calendarModalityIds[] = $modality->id;
                             }
                         }
