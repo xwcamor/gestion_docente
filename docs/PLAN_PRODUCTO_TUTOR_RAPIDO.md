@@ -182,6 +182,7 @@ No duplicar cursos, grupos, NRC ni sesiones al importar dos veces los mismos arc
 
 ### Fase 2 — Lectura visual de distribución de carga
 - [x] Permitir imagen, PDF y Excel en la misma pantalla.
+- [x] Permitir arrastrar la distribución o pegar una captura directamente desde el portapapeles, con vista previa y opción para quitarla antes del análisis.
 - [x] Extraer encabezados, fechas, curso/grupo y grilla horaria mediante análisis visual y normalización al modelo de importación.
 - [x] Admitir en el importador Excel un campo BLOQUE HORARIO=CLASE/ASINCRONICA; los archivos antiguos sin la columna siguen siendo CLASE.
 - [x] Clasificar como ASYNC los tramos explícitamente rotulados como horas asincrónicas; nunca inferirlo desde un espacio libre.
