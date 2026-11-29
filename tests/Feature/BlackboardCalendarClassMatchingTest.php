@@ -32,11 +32,14 @@ class BlackboardCalendarClassMatchingTest extends TestCase
         self::assertCount(2, $result['candidates']);
         self::assertSame(1, $result['ignored_async']);
         self::assertSame(0, $result['time_conflicts']);
+        self::assertSame('event-uid', $result['candidates'][0]['event']['uid']);
+        self::assertSame('America/Lima', $result['candidates'][0]['event']['timezone']);
 
         $daily = app(CalendarService::class)->aggregateDailyBlocks($result['candidates']);
         self::assertCount(1, $daily);
         self::assertSame(180, $daily[0]['duration']);
         self::assertCount(2, $daily[0]['blocks']);
+        self::assertCount(2, $daily[0]['source_events']);
     }
 
     public function test_event_with_wrong_time_is_not_promoted_to_a_class_session(): void
@@ -111,6 +114,13 @@ class BlackboardCalendarClassMatchingTest extends TestCase
         bool $async = false
     ): array {
         return [
+            'uid' => 'event-uid',
+            'source_event_number' => 1,
+            'summary' => '202620-PIAD-224 TALL NRC_11517',
+            'start_at' => $date.'T'.$start.':00-05:00',
+            'end_at' => $date.'T'.$end.':00-05:00',
+            'timezone' => 'America/Lima',
+            'recurrence' => ['frequency' => 'WEEKLY', 'interval' => 1, 'days' => ['MO']],
             'date' => $date,
             'day_of_week' => (int) date('N', strtotime($date)),
             'start_time' => $start,
