@@ -149,7 +149,7 @@ class WorkloadDistributionImportServiceTest extends TestCase
 
         self::assertSame('matched', $events[0]['match_status']);
         self::assertSame('GRUPO 1', $events[0]['matched_group']);
-        self::assertSame('Algoritmos y programación', $events[0]['matched_course']);
+        self::assertSame('ALGORITMOS Y PROGRAMACIÓN', $events[0]['matched_course']);
         self::assertSame('TALL', $events[0]['matched_modality']);
         self::assertFalse($events[0]['is_async']);
     }
