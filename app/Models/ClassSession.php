@@ -23,12 +23,12 @@ class ClassSession extends Model
         'course_modality_id', 'curriculum_week_id', 'curriculum_week_number',
         'content_origin', 'modality_schedule_id', 'session_date', 'session_number',
         'duration_minutes', 'status', 'topic', 'objective', 'activities', 'evidence',
-        'system_note',
+        'system_note', 'source_metadata',
     ];
 
     protected function casts(): array
     {
-        return ['session_date' => 'date'];
+        return ['session_date' => 'date', 'source_metadata' => 'array'];
     }
 
     protected function slugSource(): string
