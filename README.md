@@ -133,6 +133,19 @@ Los Excel oficiales TEC/TAL todavía deben cargarse como archivos reales en la c
 
 ---
 
+### Configurar análisis automático de mallas
+
+Para que el análisis del PDF se realice dentro de Gestión Docente sin copiar prompts ni pegar JSON, configura en el `.env` del servidor:
+
+```dotenv
+OPENAI_API_KEY=tu_clave_de_api
+OPENAI_MODEL=gpt-6.2-astra
+OPENAI_BASE_URL=https://api.openai.com/v1
+OPENAI_TIMEOUT=180
+```
+
+Después ejecuta `php artisan optimize:clear`. La clave permanece en el backend y no se entrega al navegador. El análisis automático procesa un PDF por asignación y abre la vista previa para revisar antes de importarlo. Si la clave no está configurada o falla el servicio, el sistema conserva un modo alternativo manual. La importación masiva de varios PDF a partir del árbol, la lectura de imágenes de distribución y el cruce automático con Blackboard siguen en desarrollo.
+
 ## Producto principal: herramienta rápida del tutor
 
 El flujo prioritario es importar la distribución de carga (imagen/PDF/Excel), el calendario de Blackboard (.ics) y varios PDF curriculares. El sistema debe reconocer las fuentes, cruzar cursos/NRC/modalidades, organizar el árbol periodo → grupo → curso → TEC/TALL, calcular fechas reales y generar solo dos tipos de documentos por modalidad: Plan de sesión y Control de avance.
@@ -276,7 +289,7 @@ La entrada principal del sistema es un árbol desplegable con esta jerarquía:
 
 Los niveles del árbol comienzan contraídos y se despliegan de forma independiente: se pueden mantener abiertos varios grupos y cursos a la vez. Los conectores visuales unen grupo → curso → componentes TEC/TALL. En la vista individual del ciclo se conserva la visualización directa de sus grupos. La malla se muestra bajo el curso porque pertenece al catálogo y puede reutilizarse en varios grupos. Cada asignación de curso a un grupo tiene su propio periodo de inicio y fin; cada modalidad TEC/TALL conserva además sus fechas, NRC, horario y documentos independientes. Al crear un ciclo, el sistema crea su primer grupo y curso inicial y abre directamente el árbol de ese ciclo. El semestre se selecciona en valores romanos **I, II, III, IV, V o VI** tanto al crear/editar ciclos como al editar el semestre particular de un grupo.
 
-**Plantilla de carga laboral:** se descarga desde la pantalla Importar carga laboral y contiene tres hojas. `Cursos` registra curso, código institucional, bloques, NRC y fechas independientes TEC/TALL; `Horarios` registra una fila por día y bloque con CODIGO, modalidad TEC/TALL, NRC opcional, día, horas, tipo, ambiente e INTERVALO SEMANAS opcional (vacío equivale a 1); `Instrucciones` explica el llenado. El importador valida la correspondencia curso/modalidad, cruces de horario e intervalos de 15 minutos. Al confirmar, guarda la repetición semanal, calcula horas promedio por semana y reconstruye las sesiones excluyendo feriados bloqueados. Si una modalidad ya tenía horarios configurados manualmente, se conservan para no sobrescribirlos al reimportar.
+**Plantilla de carga laboral:** se descarga desde la pantalla Importar carga laboral y contiene tres hojas. `Cursos` registra curso, código institucional, bloques, NRC y fechas independientes TEC/TALL; `Horarios` registra una fila por día y bloque con CODIGO, modalidad TEC/TALL, NRC opcional, día, horas, tipo, ambiente, INTERVALO SEMANAS opcional (vacío equivale a 1) y BLOQUE HORARIO opcional (`CLASE` o `ASINCRONICA`). Los archivos antiguos sin BLOQUE HORARIO siguen siendo compatibles y se interpretan como CLASE. El importador valida curso/modalidad, cruces de horario e intervalos de 15 minutos. `total_hours` suma solo los bloques CLASE; los bloques ASINCRONICA se conservan y no generan sesiones. En este MVP no se descuentan feriados. Si una modalidad ya tenía horarios configurados, se conservan para no sobrescribirlos al reimportar.
 
 ### Inicio y administración
 
@@ -395,7 +408,7 @@ En **Cargas laborales → Importar carga laboral**, descarga la plantilla y comp
 
 La importación crea o reutiliza el ciclo y el grupo indicado, registra cada curso, conserva TEC/TALL como modalidades independientes y asocia cada bloque horario mediante CODIGO + MODALIDAD. Se puede volver a importar el mismo archivo al mismo grupo sin duplicar asignaciones ni modalidades; los horarios manuales que ya existían se conservan.
 
-El ciclo se reconoce desde el patrón `202620-PIAD-...` en CODIGO (año + ciclo). Las horas usan formato HH:MM y bloques de 15 minutos. La vista previa muestra los bloques detectados; si hay errores, no permite confirmar hasta corregir el archivo. Al confirmar, calcula horas semanales y genera sesiones con los feriados bloqueados excluidos.
+El ciclo se reconoce desde el patrón `202620-PIAD-...` en CODIGO (año + ciclo). Las horas usan formato HH:MM y bloques de 15 minutos. La vista previa muestra los bloques detectados; si hay errores, no permite confirmar hasta corregir el archivo. Al confirmar, calcula horas síncronas y genera una sesión por fecha efectiva; los bloques asincrónicos no generan sesiones. Los feriados no se descuentan en este MVP.
 
 Al retirar un curso de un grupo, el curso y las mallas históricas del catálogo no se eliminan. Si ya no existe ninguna asignación de ese curso en otros grupos, su versión activa se archiva (`is_active=false`) para que una futura alta del mismo código no la vincule automáticamente. Si el curso sigue asignado en otro grupo, la malla permanece disponible. Al eliminar un grupo se aplica la misma regla a cada curso que contenía. La migración correctiva también archiva los casos que ya estaban sin asignaciones antes de actualizar el sistema.
 
