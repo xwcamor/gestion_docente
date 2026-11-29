@@ -171,6 +171,7 @@ class CalendarService
                     'duration_minutes' => $row['duration'],
                     'status' => 'scheduled',
                     'system_note' => $dailyScheduleNote,
+                    'source_metadata' => null,
                     'curriculum_week_id' => $week?->id,
                     'curriculum_week_number' => $row['curriculum_week_number'],
                 ]);
@@ -291,6 +292,15 @@ class CalendarService
                         'schedule' => $schedule,
                         'date' => $date,
                         'duration' => $duration,
+                        'event' => [
+                            'uid' => $event['uid'] ?? null,
+                            'source_event_number' => $event['source_event_number'] ?? null,
+                            'summary' => $event['summary'] ?? null,
+                            'start_at' => $event['start_at'] ?? null,
+                            'end_at' => $event['end_at'] ?? null,
+                            'timezone' => $event['timezone'] ?? null,
+                            'recurrence' => $event['recurrence'] ?? [],
+                        ],
                     ];
                 }
         
@@ -401,6 +411,11 @@ class CalendarService
                     'duration_minutes' => $row['duration'],
                     'status' => 'scheduled',
                     'system_note' => 'Fecha importada desde Blackboard. Tramos síncronos: '.implode(' + ', $ranges).'.',
+                    'source_metadata' => [
+                        'source' => 'blackboard_ics',
+                        'imported_at' => now()->toIso8601String(),
+                        'events' => $row['source_events'] ?? [],
+                    ],
                     'curriculum_week_id' => $week?->id,
                     'curriculum_week_number' => $weekNumber,
                 ]);
@@ -527,6 +542,11 @@ class CalendarService
                     'blocks' => $blocks->pluck('schedule')->values(),
                     'date' => $date,
                     'duration' => (int) $blocks->sum('duration'),
+                    'source_events' => $blocks
+                        ->pluck('event')
+                        ->filter()
+                        ->values()
+                        ->all(),
                 ];
             })
             ->values()
