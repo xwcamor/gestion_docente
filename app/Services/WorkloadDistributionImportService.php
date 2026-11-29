@@ -212,11 +212,9 @@ class WorkloadDistributionImportService
             $candidates = [];
 
             foreach ($data['rows'] ?? [] as $row) {
-                $courseText = $this->searchText(implode(' ', [
-                    $row['code'] ?? '',
-                    $row['source_code'] ?? '',
-                    $row['name'] ?? '',
-                ]));
+                $sourceCode = $this->searchText((string) ($row['source_code'] ?? ''));
+                $courseCode = $this->searchText((string) ($row['code'] ?? ''));
+                $courseName = $this->searchText((string) ($row['name'] ?? ''));
 
                 $matchedNrc = [];
                 foreach ($row['modalities'] ?? [] as $modality) {
@@ -227,13 +225,12 @@ class WorkloadDistributionImportService
                 }
 
                 $identityMatches = $matchedNrc;
-                if (!$identityMatches && $courseText !== '' && str_contains($eventText, $courseText)) {
-                    $identityMatches = $row['modalities'] ?? [];
-                }
-
                 if (!$identityMatches) {
-                    $shortCode = $this->searchText((string) ($row['code'] ?? ''));
-                    if (strlen($shortCode) >= 7 && str_contains($eventText, $shortCode)) {
+                    $hasCode = ($sourceCode !== '' && str_contains($eventText, $sourceCode))
+                        || (strlen($courseCode) >= 7 && str_contains($eventText, $courseCode));
+                    $hasCourseName = strlen($courseName) >= 6 && str_contains($eventText, $courseName);
+
+                    if ($hasCode || $hasCourseName) {
                         $identityMatches = $row['modalities'] ?? [];
                     }
                 }
