@@ -13,30 +13,32 @@ class OpenAIResponsesClient
         return filled(config('openai.api_key'));
     }
 
-    /**
-     * Analyze a PDF or image in the backend. Prompts and JSON never leave the
-     * application's workflow or need to be copied by the tutor.
-     */
     public function analyzeFile(string $path, string $mimeType, string $filename, string $instructions): array
+    {
+        return $this->analyzeFiles([
+            ['path' => $path, 'mime_type' => $mimeType, 'filename' => $filename],
+        ], $instructions);
+    }
+
+    /**
+     * Send several source files in one multimodal Responses API request.
+     * All prompts, uploads and structured results stay in the application.
+     *
+     * @param array<int, array{path:string,mime_type:string,filename:string}> $files
+     */
+    public function analyzeFiles(array $files, string $instructions, string $errorField = 'curriculum_pdf'): array
     {
         $apiKey = config('openai.api_key');
 
         if (blank($apiKey)) {
             throw ValidationException::withMessages([
-                'curriculum_pdf' => 'La IA todavía no está configurada. Define OPENAI_API_KEY en el .env del servidor y vuelve a intentarlo.',
+                $errorField => 'La IA todavía no está configurada. Define OPENAI_API_KEY en el .env del servidor y vuelve a intentarlo.',
             ]);
         }
 
-        if (!is_file($path) || !is_readable($path)) {
+        if (!$files) {
             throw ValidationException::withMessages([
-                'curriculum_pdf' => 'No se pudo abrir el archivo original para enviarlo al análisis.',
-            ]);
-        }
-
-        $bytes = file_get_contents($path);
-        if ($bytes === false || $bytes === '') {
-            throw ValidationException::withMessages([
-                'curriculum_pdf' => 'El archivo está vacío o no se pudo leer.',
+                $errorField => 'Adjunta al menos un archivo para analizar.',
             ]);
         }
 
@@ -44,23 +46,42 @@ class OpenAIResponsesClient
             ['type' => 'input_text', 'text' => $instructions],
         ];
 
-        if ($mimeType === 'application/pdf') {
-            $content[] = [
-                'type' => 'input_file',
-                'filename' => $filename,
-                'file_data' => 'data:application/pdf;base64,'.base64_encode($bytes),
-                'detail' => 'high',
-            ];
-        } elseif (str_starts_with($mimeType, 'image/')) {
-            $content[] = [
-                'type' => 'input_image',
-                'image_url' => 'data:'.$mimeType.';base64,'.base64_encode($bytes),
-                'detail' => 'high',
-            ];
-        } else {
-            throw ValidationException::withMessages([
-                'curriculum_pdf' => 'La IA acepta PDF e imágenes PNG/JPG para este análisis.',
-            ]);
+        foreach ($files as $file) {
+            $path = (string) ($file['path'] ?? '');
+            $mimeType = strtolower((string) ($file['mime_type'] ?? ''));
+            $filename = (string) ($file['filename'] ?? basename($path));
+
+            if (!is_file($path) || !is_readable($path)) {
+                throw ValidationException::withMessages([
+                    $errorField => 'No se pudo abrir uno de los archivos originales para enviarlo al análisis.',
+                ]);
+            }
+
+            $bytes = file_get_contents($path);
+            if ($bytes === false || $bytes === '') {
+                throw ValidationException::withMessages([
+                    $errorField => 'Uno de los archivos está vacío o no se pudo leer.',
+                ]);
+            }
+
+            if ($mimeType === 'application/pdf') {
+                $content[] = [
+                    'type' => 'input_file',
+                    'filename' => $filename,
+                    'file_data' => 'data:application/pdf;base64,'.base64_encode($bytes),
+                    'detail' => 'high',
+                ];
+            } elseif (in_array($mimeType, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+                $content[] = [
+                    'type' => 'input_image',
+                    'image_url' => 'data:'.$mimeType.';base64,'.base64_encode($bytes),
+                    'detail' => 'high',
+                ];
+            } else {
+                throw ValidationException::withMessages([
+                    $errorField => 'La IA acepta PDF, JPG, PNG o WEBP para este análisis.',
+                ]);
+            }
         }
 
         $url = rtrim((string) config('openai.base_url'), '/').'/responses';
@@ -84,7 +105,7 @@ class OpenAIResponsesClient
             report($exception);
 
             throw ValidationException::withMessages([
-                'curriculum_pdf' => 'No se pudo conectar con el servicio de IA. Comprueba Internet y la configuración del servidor.',
+                $errorField => 'No se pudo conectar con el servicio de IA. Comprueba Internet y la configuración del servidor.',
             ]);
         }
 
@@ -93,23 +114,23 @@ class OpenAIResponsesClient
             report(new \RuntimeException('OpenAI Responses API returned HTTP '.$response->status().': '.$message));
 
             throw ValidationException::withMessages([
-                'curriculum_pdf' => $response->status() === 401
+                $errorField => $response->status() === 401
                     ? 'La clave OPENAI_API_KEY no es válida o no tiene acceso a la API.'
-                    : 'El servicio de IA no pudo analizar el archivo. Revisa la configuración, el límite de uso o vuelve a intentar.',
+                    : 'El servicio de IA no pudo analizar los archivos. Revisa la configuración, el límite de uso o vuelve a intentar.',
             ]);
         }
 
         $body = $response->json();
         if (($body['status'] ?? 'completed') !== 'completed') {
             throw ValidationException::withMessages([
-                'curriculum_pdf' => 'El análisis de IA no terminó correctamente. Vuelve a intentarlo con el mismo archivo.',
+                $errorField => 'El análisis de IA no terminó correctamente. Vuelve a intentarlo con los mismos archivos.',
             ]);
         }
 
         $outputText = $this->extractOutputText($body);
         if ($outputText === null) {
             throw ValidationException::withMessages([
-                'curriculum_pdf' => 'La IA no devolvió un resultado estructurado. Vuelve a intentarlo o revisa el PDF original.',
+                $errorField => 'La IA no devolvió un resultado estructurado. Vuelve a intentarlo o revisa los archivos originales.',
             ]);
         }
 
@@ -123,13 +144,13 @@ class OpenAIResponsesClient
         } catch (\JsonException $exception) {
             report($exception);
             throw ValidationException::withMessages([
-                'curriculum_pdf' => 'La respuesta de IA no contiene un JSON válido. No se guardó ninguna malla.',
+                $errorField => 'La respuesta de IA no contiene un JSON válido. No se guardó ningún dato.',
             ]);
         }
 
         if (!is_array($result)) {
             throw ValidationException::withMessages([
-                'curriculum_pdf' => 'La respuesta de IA no tiene la estructura de una malla curricular.',
+                $errorField => 'La respuesta de IA no tiene la estructura esperada.',
             ]);
         }
 
