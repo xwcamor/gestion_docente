@@ -98,6 +98,61 @@ class WorkloadDistributionImportServiceTest extends TestCase
         self::assertSame('GRUPO 2', $result['rows'][1]['group_name']);
     }
 
+
+    public function test_normalizes_flat_vision_courses_with_period_label_and_no_visible_group(): void
+    {
+        $result = app(WorkloadDistributionImportService::class)->normalizePayload([
+            'period' => 'PERIODO 2026-20',
+            'start_date' => '17/08/2026',
+            'end_date' => '06/12/2026',
+            'instructor_name' => 'CARLOS MORALES',
+            'courses' => [[
+                'name' => 'IA 203',
+                'modalities' => [[
+                    'type' => 'TALL',
+                    'schedules' => [[
+                        'day_of_week' => 'LUNES',
+                        'start_time' => '09:00',
+                        'end_time' => '10:30',
+                        'block_type' => 'CLASS',
+                        'instruction_type' => 'LAB',
+                        'classroom' => 'LAB 111',
+                    ]],
+                ]],
+            ]],
+        ]);
+
+        self::assertSame(2026, $result['academic_year']);
+        self::assertSame('20', $result['cycle_code']);
+        self::assertSame('2026-08-17', $result['start_date']);
+        self::assertSame('2026-12-06', $result['end_date']);
+        self::assertSame(['GRUPO PRINCIPAL'], $result['group_names']);
+        self::assertSame('IA-203', $result['rows'][0]['code']);
+        self::assertSame('IA 203', $result['rows'][0]['name']);
+        self::assertSame('LAB 111', $result['rows'][0]['modalities'][0]['schedules'][0]['classroom']);
+        self::assertSame(1, $result['schedule_count']);
+        self::assertNotEmpty($result['warnings']);
+    }
+
+    public function test_ocr_is_optional_when_tesseract_is_not_installed(): void
+    {
+        config([
+            'ocr.tesseract_binary' => 'tesseract-binary-that-does-not-exist',
+            'ocr.language' => 'spa+eng',
+        ]);
+
+        $path = tempnam(sys_get_temp_dir(), 'ocr-test-');
+        file_put_contents($path, 'not a real image');
+
+        try {
+            $result = app(\App\Services\WorkloadImageOcrService::class)->extract($path, 'image/png');
+        } finally {
+            @unlink($path);
+        }
+
+        self::assertNull($result);
+    }
+
     public function test_blackboard_event_matches_by_course_code_and_exact_synchronous_time(): void
     {
         $service = app(WorkloadDistributionImportService::class);
